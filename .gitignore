@@ -1,0 +1,13 @@
+# Secrets & local junk
+.env
+.env.*
+*.sqlite3
+*.db
+.DS_Store
+Thumbs.db
+node_modules/
+.venv/
+
+# Large local media references (kept on disk, excluded from git bloat)
+*.mp4
+*.gif
