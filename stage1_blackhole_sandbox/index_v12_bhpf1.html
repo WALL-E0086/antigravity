@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Event Horizon · 视界沙盘（V12-1 · 气泡光晕与流光丝线）</title>
+  <title>Event Horizon · 视界沙盘（V12-1 · 水墨流光与气泡微晕）</title>
   <style>
     :root {
       --bg: #02030a;
@@ -274,7 +274,7 @@
 
   <aside id="drawer" class="drawer" aria-label="状态与美学实验台">
     <div class="drawer-head">
-      <h2>视界美学与状态台 · V12-1</h2>
+      <h2>视界美学与状态台 · V12-1 水墨流光</h2>
       <div style="display:flex;gap:4px;">
         <button id="btnPause">暂停</button>
         <button id="btnResetAll">重置</button>
@@ -568,94 +568,104 @@
     return mix(spec, vec3(1.00, 1.00, 1.03), clamp(whiteCore, 0.0, 1.0));
   }
 
-  // V12-1c Single-evaluation exact-plane-crossing shader:
-  //   Layer 1: Restored 40b8173 silky flowing gas base (r=1.58..8.55, airy & seamless)
-  //   Layer 2: Crisp incandescent silver-white light-rays flowing ALONG the disk (with feathered outer tips to r=9.40)
-  //   Layer 3: V6 small, irregular, drifting pearlescent moonlight-prism halo patches (r=3.20..11.40, 70%+ open void!)
+  // V12-1d Single-evaluation Chinese Ink-Wash Fluid Shader (水墨流光):
+  //   Pillar 1: Asymmetric calligraphic sweep envelope (疏密聚散 / 泼墨留白)
+  //   Pillar 2: 2-stage domain-warped water-ink plumes + wet xuan-paper edge pooling (水中化墨 / 水线积银)
+  //   Pillar 3: Fast discontinuous feibai dry-brush light-streamlines (飞白游丝 · 速度与旋转)
+  //   Pillar 4: Silver-ink + whisper-thin opal fire along wet ink edges + sparse gold-leaf core sparks (泥金点睛)
+  //   Pillar 5: V6 small irregular drifting moonlight-prism halo patches (r=3.80..11.40, 75%+ open void!)
   vec4 evaluateBhpf1Plane(vec2 dpos, float rc, float rin, float spinT, float fireAmt, float gasGain, float dopplerBoost, float isFarArch) {
     float phi = atan(dpos.y, dpos.x);
     float phiN = fract(phi / TAU);
-    float innerEdge = 1.58 + 0.22 * fbm2(vec2(cos(phi - spinT * 0.40), sin(phi - spinT * 0.40)) * 2.0);
-    float band        = smoothstep(innerEdge - 0.24, innerEdge + 0.36, rc) * (1.0 - smoothstep(7.05, 8.55, rc));
-    float bandFeather = smoothstep(innerEdge, innerEdge + 0.60, rc) * (1.0 - smoothstep(7.60, 9.40, rc));
-    float bandHalo    = smoothstep(3.20, 4.80, rc) * (1.0 - smoothstep(9.20, 11.40, rc));
+    float innerEdge = 1.56 + 0.24 * fbm2(vec2(cos(phi - spinT * 0.36), sin(phi - spinT * 0.36)) * 2.0);
+    float band        = smoothstep(innerEdge - 0.26, innerEdge + 0.38, rc) * (1.0 - smoothstep(7.10, 8.70, rc));
+    float bandFeather = smoothstep(innerEdge, innerEdge + 0.65, rc) * (1.0 - smoothstep(7.40, 9.80, rc));
+    float bandHalo    = smoothstep(3.80, 5.20, rc) * (1.0 - smoothstep(9.20, 11.40, rc));
     if (band <= 0.001 && bandFeather <= 0.001 && bandHalo <= 0.001) return vec4(0.0);
 
     vec3 diskRgb = vec3(0.0);
     float diskAlpha = 0.0;
 
     if (band > 0.001 || bandFeather > 0.001) {
-      float normR = clamp((rc - rin) / max(8.45 - rin, 1.0), 0.0, 1.0);
+      float normR = clamp((rc - rin) / max(8.60 - rin, 1.0), 0.0, 1.0);
       float lr = log(max(rc, 0.55));
-      float inward = 1.25 * pow(max(1.0 - normR, 1e-4), 2.0);
+      float inward = 1.30 * pow(max(1.0 - normR, 1e-4), 1.9);
+      float archBody = mix(1.08, 0.78, pow(max(normR, 1e-4), 0.9));
 
-      // Restored 40b8173 continuous flow velocities (LEFT->RIGHT across front, ZERO phase-swap blink)
+      // Pillar 1: Asymmetric 2-to-3 brush-stroke orbital density envelope (carves breathing dark ink voids!)
+      float sweepA = 0.5 + 0.5 * cos(phi - spinT * 0.34 - inward * 0.85 + 0.4);
+      float sweepB = 0.5 + 0.5 * cos(2.0 * phi - spinT * 0.52 - inward * 1.15 - 1.2);
+      float sweepC = 0.5 + 0.5 * cos(3.0 * phi - spinT * 0.28 + lr * 1.4 + 2.1);
+      float strokeEnvelope = clamp(0.18 + 0.62 * pow(max(sweepA, 1e-4), 1.4)
+                                        + 0.42 * pow(max(sweepB, 1e-4), 1.8)
+                                        + 0.22 * sweepC, 0.0, 1.25);
+
+      // Continuous orbital velocities (LEFT->RIGHT across front, ZERO phase-swap blink)
       float phiSlow = phi - spinT * 0.36 - inward * 0.65;
       float phiMid  = phi - spinT * 0.72 - inward * 1.00;
-      float phiFast = phi - spinT * 1.15 - inward * 1.15;
 
-      // Single fast domain warp in isotropic polar space (cos, sin, log r) -> ZERO atan seam
-      float warp = fbm3_2(vec3(cos(phiSlow) * 1.15, sin(phiSlow) * 1.15, lr * 2.6));
+      // Pillar 2: Orthogonal 2-stage fluid curl-eddy warp (q1, q2) like real ink curling in swirling water!
+      vec3 pBase = vec3(cos(phiSlow) * 1.05, sin(phiSlow) * 1.05, lr * 2.35);
+      float q1 = fbm3_2(pBase);
+      float q2 = fbm3_2(pBase * 1.28 + vec3(3.7, -2.9, 1.8) + vec3(0.0, 0.0, q1 * 0.75));
 
-      // Layer 1: Restored 40b8173 flowing gas base (silky, dialed to 0.82 so light-rays cut cleanly through!)
-      float phiMW = phiMid + (warp - 0.5) * 0.55;
-      float midR = ridge3_2(vec3(cos(phiMW) * 0.95, sin(phiMW) * 0.95, lr * 6.8 + (warp - 0.5) * 1.85));
-      float midStrands = pow(max(midR, 1e-4), 2.8) * (0.35 + 0.85 * smoothstep(0.24, 0.82, warp));
+      float phiInk = phiMid + (q1 - 0.5) * 1.15;
+      float rInk   = lr * 3.85 + (q2 - 0.5) * 2.35;
+      float inkRaw = fbm3_2(vec3(cos(phiInk) * 0.92, sin(phiInk) * 0.92, rInk));
 
-      float phiFW = phiFast + (warp - 0.5) * 0.40;
-      float fineR = ridge3_2(vec3(cos(phiFW) * 1.35, sin(phiFW) * 1.35, lr * 12.8 + (warp - 0.5) * 2.45));
-      float fineStrands = pow(max(fineR, 1e-4), 3.8) * (0.28 + 0.95 * smoothstep(0.30, 0.86, warp));
+      // Sculpted ink wash: deep dark breathing lanes (< 0.36), soft translucent wash body, crisp water-line edge!
+      float inkShaped = inkRaw * (0.48 + 0.64 * strokeEnvelope);
+      float inkWash   = smoothstep(0.32, 0.78, inkShaped);
+      float inkDense  = smoothstep(0.56, 0.92, inkShaped);
+      // Xuan-paper pigment pooling at the wet ink boundary (水线积银)
+      float inkEdge   = smoothstep(0.30, 0.46, inkShaped) * (1.0 - smoothstep(0.46, 0.64, inkShaped));
 
-      float archBody = mix(1.08, 0.78, pow(max(normR, 1e-4), 0.9));
-      float rayIntensity = (midStrands * 0.85 + fineStrands * 1.15) * archBody;
-      float fusion = exp(-sq((rc - 2.35) / 0.52)) * (0.62 + 0.38 * warp);
+      // Pillar 3: Fast discontinuous feibai dry-brush light-streamlines (飞白游丝)
+      float phiFB = phi - spinT * 1.42 - inward * 1.18 + (q1 - 0.5) * 0.62;
+      float fbRidge = ridge3_2(vec3(cos(phiFB) * 0.48, sin(phiFB) * 0.48, lr * 10.6 + (q2 - 0.5) * 2.55));
+      float dryBrush = smoothstep(0.26, 0.80, q2 * 0.65 + strokeEnvelope * 0.45);
+      float feibaiFine = (pow(max(fbRidge, 1e-4), 7.5) * 1.05 + pow(max(fbRidge, 1e-4), 16.0) * 2.35)
+                       * dryBrush * archBody * mix(1.0, 1.38, isFarArch);
+      float silkThread = pow(max(fbRidge, 1e-4), 4.2) * inkEdge * 0.85 * archBody;
 
-      float bubbleVeil = smoothstep(0.32, 0.86, warp) * (0.42 + 0.58 * exp(-sq((normR - 0.42) / 0.46)));
-      vec3 bubbleCol = mix(vec3(0.30, 0.38, 0.62), pvPrism(phiN + normR * 0.32 - spinT * 0.015, 0.32, fireAmt * 0.72), 0.46);
+      // Fused inner luminous core ribbon softened organically into the horizon
+      float fusion = exp(-sq((rc - 2.30) / 0.48)) * (0.58 + 0.42 * q1);
 
-      vec3 silverWhite = vec3(0.94, 0.97, 1.04);
-      vec3 opalPrism = pvPrism(phiN + normR * 0.46 - spinT * 0.02, 0.68, fireAmt * 0.64);
-      vec3 baseCol = mix(silverWhite, opalPrism, mix(0.24, 0.40, normR));
+      // Pillar 4: Silver-ink palette + thin opal fire on wet ink edges + sparse gold-leaf core sparks
+      vec3 washCol = mix(vec3(0.52, 0.58, 0.74), vec3(0.92, 0.95, 1.02), inkDense);
+      vec3 edgeCol = pvPrism(phiN + normR * 0.44 + (q1 - 0.5) * 0.30 - spinT * 0.025, 0.58, fireAmt * 0.72);
+      vec3 feibaiCol = mix(vec3(0.98, 0.99, 1.06), edgeCol, 0.15);
+      vec3 coreCol = mix(vec3(0.94, 0.97, 1.04), edgeCol, 0.24);
 
-      vec3 champagneGold = vec3(1.00, 0.89, 0.68);
-      float warmSpot = smoothstep(0.62, 1.08, (fusion + rayIntensity * 0.38) * dopplerBoost) * smoothstep(4.0, 1.85, rc);
-      baseCol = mix(baseCol, champagneGold, clamp(warmSpot * 0.36, 0.0, 0.36));
+      vec3 champagneGold = vec3(1.00, 0.87, 0.58);
+      float goldLeaf = pow(max(fbRidge, 1e-4), 20.0) * smoothstep(4.2, 1.85, rc) * smoothstep(0.92, 1.48, dopplerBoost) * 2.1;
 
-      float baseRgbFactor = 0.82;
-      diskRgb += ((baseCol * (rayIntensity + fusion * 0.92)) * dopplerBoost + bubbleCol * bubbleVeil * 0.28) * baseRgbFactor * band * gasGain;
-      diskAlpha += (rayIntensity * 0.32 + fusion * 0.44 + bubbleVeil * 0.12) * band;
+      // Lifted calligraphy brush outer feather tips (收锋飞白)
+      float featherTip = (smoothstep(0.42, 1.40, feibaiFine) * feibaiFine + inkEdge * pow(max(fbRidge, 1e-4), 3.2) * 0.38)
+                       * (1.0 - band * 0.70);
 
-      // Layer 2: Crisp incandescent silver-white light-rays flowing ALONG the accretion disk
-      float phiRay = phi - spinT * 1.38 - inward * 1.12 + (warp - 0.5) * 0.38;
-      float rayRidge = ridge3_2(vec3(cos(phiRay) * 0.52, sin(phiRay) * 0.52, lr * 11.2 + (warp - 0.5) * 2.10));
-      float lightStreams = (pow(max(rayRidge, 1e-4), 8.5) * 1.15 + pow(max(rayRidge, 1e-4), 16.0) * 2.10)
-                         * (0.30 + 0.90 * smoothstep(0.26, 0.84, warp)) * archBody * mix(1.0, 1.32, isFarArch);
-      float fineGleam = pow(max(fineR, 1e-4), 11.0) * 1.25 * archBody;
-
-      vec3 streamCol = mix(vec3(0.97, 0.99, 1.06), opalPrism, 0.14);
-      float goldGlint = pow(max(rayRidge, 1e-4), 20.0) * smoothstep(4.2, 1.85, rc) * smoothstep(0.95, 1.45, dopplerBoost) * 1.85;
-
-      diskRgb += (streamCol * (lightStreams + fineGleam) + champagneGold * goldGlint) * dopplerBoost * band * gasGain;
-      diskAlpha += (lightStreams * 0.26 + fineGleam * 0.18) * band;
-
-      // Brightest 12% of lightStreams feather gently out to r=9.40 so speed-threads taper organically
-      float featherMask = smoothstep(0.58, 1.65, lightStreams) * lightStreams * bandFeather * (1.0 - band * 0.65);
-      diskRgb += streamCol * featherMask * 0.62 * dopplerBoost * gasGain;
-      diskAlpha += featherMask * 0.12;
+      diskRgb += ((washCol * (inkWash * 0.48 + inkDense * 0.55)
+                +  edgeCol * inkEdge * 0.68
+                +  feibaiCol * (feibaiFine + silkThread)
+                +  coreCol * fusion * 0.88
+                +  champagneGold * goldLeaf) * dopplerBoost * band
+                +  feibaiCol * featherTip * 0.72 * dopplerBoost * bandFeather) * gasGain;
+      diskAlpha += clamp((inkWash * 0.24 + inkDense * 0.30 + inkEdge * 0.18 + feibaiFine * 0.28 + fusion * 0.42) * band
+                       + featherTip * 0.14 * bandFeather, 0.0, 0.82);
     }
 
-    // Layer 3: V6 exact small, irregular, drifting airy moonlight-prism halo patches (70%+ pure black void!)
+    // Pillar 5: V6 small irregular drifting moonlight-prism halo patches (r=3.80..11.40, 75%+ open void!)
     vec3 haloRgb = vec3(0.0);
     float haloAlpha = 0.0;
     if (bandHalo > 0.001) {
-      vec2 uvH1 = rot(dpos, -spinT * 0.16);
-      vec2 uvH2 = rot(dpos, -spinT * 0.11 + 1.85);
-      float hField = 0.62 * fbm2(uvH1 * 0.25 + vec2(1.4, -0.7))
-                   + 0.38 * fbm2(uvH2 * 0.34 + vec2(-2.1, 3.3));
-      float patchMask = smoothstep(0.56, 0.86, hField) * bandHalo * 0.34;
-      vec3 haloCol = v6ThinFilmPrism(phiN + rc * 0.09 - spinT * 0.03, 0.52, fireAmt * 0.85);
-      haloRgb = haloCol * patchMask * 0.68;
-      haloAlpha = patchMask * 0.12;
+      vec2 uvH1 = rot(dpos, -spinT * 0.14);
+      vec2 uvH2 = rot(dpos, -spinT * 0.09 + 2.10);
+      float hField = 0.62 * fbm2(uvH1 * 0.26 + vec2(1.4, -0.7))
+                   + 0.38 * fbm2(uvH2 * 0.36 + vec2(-2.1, 3.3));
+      float patchMask = smoothstep(0.58, 0.88, hField) * bandHalo * 0.32;
+      vec3 haloCol = v6ThinFilmPrism(phiN + rc * 0.09 - spinT * 0.03, 0.54, fireAmt * 0.82);
+      haloRgb = haloCol * patchMask * 0.66;
+      haloAlpha = patchMask * 0.10;
     }
 
     return vec4(diskRgb + haloRgb, clamp(diskAlpha + haloAlpha, 0.0, 0.84));
