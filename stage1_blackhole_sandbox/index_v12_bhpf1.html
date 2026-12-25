@@ -561,93 +561,104 @@
     return mix(pastel, vec3(1.00, 1.00, 1.04), clamp(whiteCore, 0.0, 1.0));
   }
 
-  // Authentic soap-bubble thin-film interference reflection (V6 cyan-mint <-> orchid-violet <-> rose-pearl)
-  vec3 thinFilmIridescence(float opd, float fireAmt) {
-    vec3 spec = 0.50 + 0.50 * cos(TAU * (opd + vec3(0.00, 0.34, 0.67)));
-    // Emphasize glassy cyan-teal and translucent orchid-rose/violet soap-bubble peaks
-    vec3 film = mix(vec3(0.76, 0.90, 1.00), spec * vec3(0.95, 1.05, 1.12), clamp(fireAmt * 0.92, 0.25, 1.0));
-    return film;
+  // V6 exact pearlescent moonlight prism (soft pastel floor 0.56..1.0 + whiteCore -> NEVER garish rainbow asphalt!)
+  vec3 v6ThinFilmPrism(float phase, float whiteCore, float fireAmt) {
+    vec3 spec = 0.56 + 0.44 * cos(TAU * (phase + vec3(0.00, 0.31, 0.64)));
+    spec = mix(vec3(0.95, 0.97, 1.00), spec * vec3(1.04, 1.00, 1.12), clamp(fireAmt * 0.65, 0.0, 0.88));
+    return mix(spec, vec3(1.00, 1.00, 1.03), clamp(whiteCore, 0.0, 1.0));
   }
 
-  // V12-1b Single-evaluation exact-plane-crossing shader:
-  //   Layer A1: Crisp incandescent spinning BH-PF1 light-streamlines (speed & rotation) + tapered outer wisps
-  //   Layer A2: Expansive V6 translucent soap-bubble thin-film iridescent membrane (near-zero alpha -> crystal clear!)
-  // Palette: silver-white + glassy cyan-mint/orchid-violet soap-bubble iridescence + sparse champagne-gold core glints
+  // V12-1c Single-evaluation exact-plane-crossing shader:
+  //   Layer 1: Restored 40b8173 silky flowing gas base (r=1.58..8.55, airy & seamless)
+  //   Layer 2: Crisp incandescent silver-white light-rays flowing ALONG the disk (with feathered outer tips to r=9.40)
+  //   Layer 3: V6 small, irregular, drifting pearlescent moonlight-prism halo patches (r=3.20..11.40, 70%+ open void!)
   vec4 evaluateBhpf1Plane(vec2 dpos, float rc, float rin, float spinT, float fireAmt, float gasGain, float dopplerBoost, float isFarArch) {
     float phi = atan(dpos.y, dpos.x);
     float phiN = fract(phi / TAU);
-    float innerEdge = 1.56 + 0.22 * fbm2(vec2(cos(phi - spinT * 0.42), sin(phi - spinT * 0.42)) * 1.9);
+    float innerEdge = 1.58 + 0.22 * fbm2(vec2(cos(phi - spinT * 0.40), sin(phi - spinT * 0.40)) * 2.0);
+    float band        = smoothstep(innerEdge - 0.24, innerEdge + 0.36, rc) * (1.0 - smoothstep(7.05, 8.55, rc));
+    float bandFeather = smoothstep(innerEdge, innerEdge + 0.60, rc) * (1.0 - smoothstep(7.60, 9.40, rc));
+    float bandHalo    = smoothstep(3.20, 4.80, rc) * (1.0 - smoothstep(9.20, 11.40, rc));
+    if (band <= 0.001 && bandFeather <= 0.001 && bandHalo <= 0.001) return vec4(0.0);
 
-    // Three nested smooth envelopes: eliminates stubby cutoff while keeping Zone C (r=12.60) uncluttered!
-    float bandCore   = smoothstep(innerEdge - 0.22, innerEdge + 0.30, rc) * (1.0 - smoothstep(7.20, 9.20, rc));
-    float bandTail   = smoothstep(innerEdge, innerEdge + 0.80, rc) * (1.0 - smoothstep(8.20, 10.60, rc));
-    float bandBubble = smoothstep(2.15, 3.60, rc) * (1.0 - smoothstep(9.60, 11.55, rc));
-    if (bandBubble <= 0.001 && bandTail <= 0.001 && bandCore <= 0.001) return vec4(0.0);
+    vec3 diskRgb = vec3(0.0);
+    float diskAlpha = 0.0;
 
-    float normR = clamp((rc - rin) / max(11.45 - rin, 1.0), 0.0, 1.0);
-    float normCore = clamp((rc - rin) / max(8.85 - rin, 1.0), 0.0, 1.0);
-    float lr = log(max(rc, 0.55));
-    // Smooth galactic inward curve: sweeping long orbital arcs
-    float inward = 1.32 * pow(max(1.0 - normCore, 1e-4), 1.9);
+    if (band > 0.001 || bandFeather > 0.001) {
+      float normR = clamp((rc - rin) / max(8.45 - rin, 1.0), 0.0, 1.0);
+      float lr = log(max(rc, 0.55));
+      float inward = 1.25 * pow(max(1.0 - normR, 1e-4), 2.0);
 
-    // Harmonious continuous high-speed orbital velocities (LEFT->RIGHT across front, ZERO phase-swap blink)
-    float phiSlow = phi - spinT * 0.48 - inward * 0.65;
-    float phiMid  = phi - spinT * 0.92 - inward * 1.00;
-    float phiFast = phi - spinT * 1.48 - inward * 1.15;
+      // Restored 40b8173 continuous flow velocities (LEFT->RIGHT across front, ZERO phase-swap blink)
+      float phiSlow = phi - spinT * 0.36 - inward * 0.65;
+      float phiMid  = phi - spinT * 0.72 - inward * 1.00;
+      float phiFast = phi - spinT * 1.15 - inward * 1.15;
 
-    // Single fast domain warp in isotropic polar space (cos, sin, log r) -> ZERO atan seam
-    float warp = fbm3_2(vec3(cos(phiSlow) * 0.72, sin(phiSlow) * 0.72, lr * 2.2));
+      // Single fast domain warp in isotropic polar space (cos, sin, log r) -> ZERO atan seam
+      float warp = fbm3_2(vec3(cos(phiSlow) * 1.15, sin(phiSlow) * 1.15, lr * 2.6));
 
-    // Layer A1: Razor-sharp incandescent spinning light-streamlines (low azFreq = long 120-200 deg orbital arcs!)
-    float phiMW = phiMid + (warp - 0.5) * 0.46;
-    float midR = ridge3_2(vec3(cos(phiMW) * 0.46, sin(phiMW) * 0.46, lr * 7.8 + (warp - 0.5) * 1.65));
-    float mainRays = (pow(max(midR, 1e-4), 5.5) * 0.95 + pow(max(midR, 1e-4), 14.0) * 1.85)
-                   * (0.28 + 0.92 * smoothstep(0.24, 0.84, warp));
+      // Layer 1: Restored 40b8173 flowing gas base (silky, dialed to 0.82 so light-rays cut cleanly through!)
+      float phiMW = phiMid + (warp - 0.5) * 0.55;
+      float midR = ridge3_2(vec3(cos(phiMW) * 0.95, sin(phiMW) * 0.95, lr * 6.8 + (warp - 0.5) * 1.85));
+      float midStrands = pow(max(midR, 1e-4), 2.8) * (0.35 + 0.85 * smoothstep(0.24, 0.82, warp));
 
-    float phiFW = phiFast + (warp - 0.5) * 0.34;
-    float fineR = ridge3_2(vec3(cos(phiFW) * 0.58, sin(phiFW) * 0.58, lr * 15.2 + (warp - 0.5) * 2.15));
-    float hairRays = (pow(max(fineR, 1e-4), 7.2) * 0.90 + pow(max(fineR, 1e-4), 18.0) * 2.30)
-                   * (0.22 + 0.98 * smoothstep(0.28, 0.86, warp));
+      float phiFW = phiFast + (warp - 0.5) * 0.40;
+      float fineR = ridge3_2(vec3(cos(phiFW) * 1.35, sin(phiFW) * 1.35, lr * 12.8 + (warp - 0.5) * 2.45));
+      float fineStrands = pow(max(fineR, 1e-4), 3.8) * (0.28 + 0.95 * smoothstep(0.30, 0.86, warp));
 
-    float rayTotal = mainRays * 0.88 + hairRays * 1.18;
-    // Keep outer & back-lensed arch streamlines luminous so Einstein dome fans cleanly
-    float archBoost = mix(1.06, 0.82, pow(max(normCore, 1e-4), 0.9)) * mix(1.0, 1.24, isFarArch);
+      float archBody = mix(1.08, 0.78, pow(max(normR, 1e-4), 0.9));
+      float rayIntensity = (midStrands * 0.85 + fineStrands * 1.15) * archBody;
+      float fusion = exp(-sq((rc - 2.35) / 0.52)) * (0.62 + 0.38 * warp);
 
-    // Tapered outer light-wisps: only brightest 15% of fine filaments survive out to r=10.60
-    float outerWisps = smoothstep(0.45, 1.35, hairRays) * hairRays * (0.45 + 0.55 * isFarArch);
+      float bubbleVeil = smoothstep(0.32, 0.86, warp) * (0.42 + 0.58 * exp(-sq((normR - 0.42) / 0.46)));
+      vec3 bubbleCol = mix(vec3(0.30, 0.38, 0.62), pvPrism(phiN + normR * 0.32 - spinT * 0.015, 0.32, fireAmt * 0.72), 0.46);
 
-    // Fused blazing inner light-ribbon (BH-PF1 Image 4: dense inner threads melt into one glowing silver ribbon)
-    float fusion = exp(-sq((rc - 2.30) / 0.46)) * (0.70 + 0.30 * warp);
+      vec3 silverWhite = vec3(0.94, 0.97, 1.04);
+      vec3 opalPrism = pvPrism(phiN + normR * 0.46 - spinT * 0.02, 0.68, fireAmt * 0.64);
+      vec3 baseCol = mix(silverWhite, opalPrism, mix(0.24, 0.40, normR));
 
-    // Minimalist airy silk-gas underlay (quiet & translucent so dark lanes between rays stay crisp!)
-    float silkGas = smoothstep(0.36, 0.88, warp) * 0.24 * bandCore;
-    vec3 gasCol = mix(vec3(0.40, 0.48, 0.72), pvPrism(phiN + normCore * 0.35 - spinT * 0.02, 0.48, fireAmt * 0.55), 0.40);
+      vec3 champagneGold = vec3(1.00, 0.89, 0.68);
+      float warmSpot = smoothstep(0.62, 1.08, (fusion + rayIntensity * 0.38) * dopplerBoost) * smoothstep(4.0, 1.85, rc);
+      baseCol = mix(baseCol, champagneGold, clamp(warmSpot * 0.36, 0.0, 0.36));
 
-    // Palette: crisp silver-white rays + subtle opal fringe + very sparse needle-sharp champagne-gold core glints
-    vec3 silverWhite = vec3(0.95, 0.98, 1.05);
-    vec3 opalFringe  = pvPrism(phiN + normCore * 0.48 - spinT * 0.025, 0.76, fireAmt * 0.62);
-    vec3 rayCol = mix(silverWhite, opalFringe, mix(0.18, 0.34, normCore));
+      float baseRgbFactor = 0.82;
+      diskRgb += ((baseCol * (rayIntensity + fusion * 0.92)) * dopplerBoost + bubbleCol * bubbleVeil * 0.28) * baseRgbFactor * band * gasGain;
+      diskAlpha += (rayIntensity * 0.32 + fusion * 0.44 + bubbleVeil * 0.12) * band;
 
-    vec3 champagneGold = vec3(1.00, 0.86, 0.56);
-    float warmTint = smoothstep(0.68, 1.18, fusion * dopplerBoost) * smoothstep(3.6, 1.85, rc) * 0.28;
-    rayCol = mix(rayCol, champagneGold, clamp(warmTint, 0.0, 0.32));
-    float goldPin = pow(max(fineR, 1e-4), 22.0) * smoothstep(4.6, 1.85, rc) * smoothstep(0.92, 1.45, dopplerBoost) * 2.2;
+      // Layer 2: Crisp incandescent silver-white light-rays flowing ALONG the accretion disk
+      float phiRay = phi - spinT * 1.38 - inward * 1.12 + (warp - 0.5) * 0.38;
+      float rayRidge = ridge3_2(vec3(cos(phiRay) * 0.52, sin(phiRay) * 0.52, lr * 11.2 + (warp - 0.5) * 2.10));
+      float lightStreams = (pow(max(rayRidge, 1e-4), 8.5) * 1.15 + pow(max(rayRidge, 1e-4), 16.0) * 2.10)
+                         * (0.30 + 0.90 * smoothstep(0.26, 0.84, warp)) * archBody * mix(1.0, 1.32, isFarArch);
+      float fineGleam = pow(max(fineR, 1e-4), 11.0) * 1.25 * archBody;
 
-    // Layer A2: Expansive V6 translucent soap-bubble thin-film iridescent membrane (ZERO busy noise, ZERO seam!)
-    float filmNoise = fbm2(vec2(cos(phi - spinT * 0.08) * 1.15, sin(phi - spinT * 0.08) * 1.15) + lr * 0.55);
-    float lobeA = pow(max(0.5 + 0.5 * cos(phi - spinT * 0.10 + 0.65), 1e-4), 2.4) * smoothstep(0.26, 0.82, filmNoise);
-    float lobeB = pow(max(0.5 + 0.5 * cos(phi - spinT * 0.08 - 2.35), 1e-4), 2.6) * smoothstep(0.22, 0.78, 1.0 - filmNoise * 0.65);
-    float rimTension = exp(-sq((rc - 9.45) / 1.35)) * (0.28 + 0.72 * smoothstep(0.28, 0.82, filmNoise)) * 0.30;
-    float filmMask = (lobeA * 0.62 + lobeB * 0.54 + 0.14 * smoothstep(0.35, 0.85, filmNoise) + rimTension) * bandBubble;
-    vec3 filmCol = thinFilmIridescence(filmNoise * 1.15 + normR * 0.68 + 0.16 * sin(phi - spinT * 0.06), fireAmt * 1.15);
+      vec3 streamCol = mix(vec3(0.97, 0.99, 1.06), opalPrism, 0.14);
+      float goldGlint = pow(max(rayRidge, 1e-4), 20.0) * smoothstep(4.2, 1.85, rc) * smoothstep(0.95, 1.45, dopplerBoost) * 1.85;
 
-    vec3 rgb = ((rayCol * (rayTotal * archBoost + fusion * 1.05) + champagneGold * goldPin) * dopplerBoost * bandCore
-             +  rayCol * outerWisps * 0.72 * dopplerBoost * bandTail
-             +  gasCol * silkGas) * gasGain
-             +  filmCol * filmMask * 0.38 * (0.75 + 0.25 * gasGain);
-    // Keep thin-film membrane nearly zero-alpha so background stars & desktop refraction shine crystal-clear!
-    float alpha = clamp((rayTotal * 0.30 + fusion * 0.44 + silkGas * 0.12) * bandCore + outerWisps * 0.14 * bandTail + filmMask * 0.04, 0.0, 0.82);
-    return vec4(rgb, alpha);
+      diskRgb += (streamCol * (lightStreams + fineGleam) + champagneGold * goldGlint) * dopplerBoost * band * gasGain;
+      diskAlpha += (lightStreams * 0.26 + fineGleam * 0.18) * band;
+
+      // Brightest 12% of lightStreams feather gently out to r=9.40 so speed-threads taper organically
+      float featherMask = smoothstep(0.58, 1.65, lightStreams) * lightStreams * bandFeather * (1.0 - band * 0.65);
+      diskRgb += streamCol * featherMask * 0.62 * dopplerBoost * gasGain;
+      diskAlpha += featherMask * 0.12;
+    }
+
+    // Layer 3: V6 exact small, irregular, drifting airy moonlight-prism halo patches (70%+ pure black void!)
+    vec3 haloRgb = vec3(0.0);
+    float haloAlpha = 0.0;
+    if (bandHalo > 0.001) {
+      vec2 uvH1 = rot(dpos, -spinT * 0.16);
+      vec2 uvH2 = rot(dpos, -spinT * 0.11 + 1.85);
+      float hField = 0.62 * fbm2(uvH1 * 0.25 + vec2(1.4, -0.7))
+                   + 0.38 * fbm2(uvH2 * 0.34 + vec2(-2.1, 3.3));
+      float patchMask = smoothstep(0.56, 0.86, hField) * bandHalo * 0.34;
+      vec3 haloCol = v6ThinFilmPrism(phiN + rc * 0.09 - spinT * 0.03, 0.52, fireAmt * 0.85);
+      haloRgb = haloCol * patchMask * 0.68;
+      haloAlpha = patchMask * 0.12;
+    }
+
+    return vec4(diskRgb + haloRgb, clamp(diskAlpha + haloAlpha, 0.0, 0.84));
   }
 
   vec4 evaluateOuterRing(vec2 dpos, float frontZ, float rc, float rOuter, float t, float prog, float fireAmt) {
@@ -1010,30 +1021,29 @@
 
       float s = dot(x, n);
 
-      // Edge-on-only sleek fused horizontal light-blade + translucent V6 thin-film soap-bubble halo (BH-PF1 0-deg core!)
+      // Edge-on-only sleek fused horizontal light-blade + clean pearlescent silver-blue glow (BH-PF1 0-deg core!)
       if (edgeVolBlend > 0.02 && r > 1.30 && r < 10.60 && abs(s) < 0.48 && trans > 0.03) {
         vec3 gasdirB = normalize(cross(n, x)) * sdir;
         float glocB = sqrt(max(1.0 - 1.5 / r, 0.04));
         float betaB = clamp(inversesqrt(max(2.0 * (r - 1.0), 0.22)), 0.0, 0.94);
         float gB = mix(1.0, glocB / max(1.0 + betaB * dot(gasdirB, normalize(v)), 0.12), 0.46);
         float boostB = pow(max(gB, 0.30), 1.25);
-        float blade = exp(-sq(s / 0.11)) * exp(-sq((r - 2.8) / 2.2)) * edgeVolBlend;
-        vec3 bladeCol = mix(vec3(0.96, 0.98, 1.05), vec3(1.00, 0.88, 0.60), smoothstep(0.95, 1.55, boostB) * 0.30 * smoothstep(4.0, 2.0, r));
-        float stepB = dt * 0.44;
+        float blade = exp(-sq(s / 0.12)) * exp(-sq((r - 2.75) / 1.90)) * edgeVolBlend;
+        vec3 bladeCol = mix(vec3(0.95, 0.97, 1.04), vec3(1.00, 0.90, 0.70), smoothstep(0.95, 1.55, boostB) * 0.30 * smoothstep(3.8, 2.0, r));
+        float stepB = dt * 0.42;
         emitc += trans * bladeCol * blade * boostB * stepB * uGasGain * fadeAlpha;
-        // Soft analytical V6 thin-film iridescent bubble glow above/below horizontal blade at 0 deg
-        float softGlow = exp(-sq(s / 0.42)) * exp(-sq((r - 4.4) / 3.2)) * edgeVolBlend * 0.095;
-        vec3 edgeFilmCol = thinFilmIridescence(r * 0.16 + s * 0.85 - uSpinPhase * 0.04, uFire * 1.15);
-        emitc += trans * edgeFilmCol * softGlow * dt * uGasGain * fadeAlpha;
-        trans *= exp(-blade * stepB * 0.38);
+        // Soft analytical pearlescent silver-blue glow above/below horizontal blade at 0 deg (ZERO neon rainbow stripe!)
+        float softGlow = exp(-sq(s / 0.38)) * exp(-sq((r - 3.8) / 2.6)) * edgeVolBlend * 0.08;
+        emitc += trans * vec3(0.42, 0.50, 0.74) * softGlow * dt * uGasGain * fadeAlpha;
+        trans *= exp(-blade * stepB * 0.40);
       }
 
-      // Exact equatorial plane crossing: single-evaluation BH-PF1 streamlines + expansive V6 soap-bubble film + Zone C + feed
+      // Exact equatorial plane crossing: 40b8173 gas + crisp flowing light-rays + small irregular V6 halo patches + Zone C + feed
       if (s * sPrev < 0.0 && trans > 0.04) {
         float tc = sPrev / (sPrev - s);
         vec3 xc = mix(xPrev, x, tc);
         float rc = length(xc);
-        if (rc > 1.35 && rc < 11.65) {
+        if (rc > 1.35 && rc < 11.50) {
           vec2 dposA = vec2(xc.x, dot(xc, e2));
           vec3 gasdirA = normalize(cross(n, xc)) * sdir;
           float glocA = sqrt(max(1.0 - 1.5 / rc, 0.04));
@@ -1154,12 +1164,8 @@
       vec3 cCol = pvPrism(prismPhase, 0.76 - clamp(ringDist * 2.4, 0.0, 0.62), uFire * 1.25);
       vec3 pCol = pvPrism(prismPhase + 0.28, 0.18, uFire * 1.35);
 
-      // Razor-sharp V6 thin-film soap-bubble iridescence rim hugging just outside the pure white photon razor core
-      float filmRim = exp(-sq((ringDist - 0.09) / 0.085)) * (0.68 + 0.32 * spinWaveA);
-      vec3 filmRimCol = thinFilmIridescence(clamp(ringDist * 3.8, 0.0, 1.0) * 0.85 + 0.15 * sin(rAng - uTime * 0.25), uFire * 1.35);
-
       // Multiply by trans so foreground gas drapes seamlessly OVER the photon ring (no razor cookie-cutter!)
-      emitc += trans * (cCol * (crest * 0.72 + razor) + pCol * plume * 0.86 + filmRimCol * filmRim * 0.62) * outerLip * fadeAlpha;
+      emitc += trans * (cCol * (crest * 0.72 + razor) + pCol * plume * 0.86) * outerLip * fadeAlpha;
     }
 
     // Zone B: Living short draw-on / dissolve-off orbital starlight whisper (harmonized with disk light field!)
