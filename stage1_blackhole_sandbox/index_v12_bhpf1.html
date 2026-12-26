@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Event Horizon · 视界沙盘（V12-1h · 水墨流光与金尘微晕）</title>
+  <title>Event Horizon · 视界沙盘（V12-1 · 水墨流光与气泡微晕）</title>
   <style>
     :root {
       --bg: #02030a;
@@ -274,7 +274,7 @@
 
   <aside id="drawer" class="drawer" aria-label="状态与美学实验台">
     <div class="drawer-head">
-      <h2>视界美学与状态台 · V12-1h</h2>
+      <h2>视界美学与状态台 · V12-1 水墨流光</h2>
       <div style="display:flex;gap:4px;">
         <button id="btnPause">暂停</button>
         <button id="btnResetAll">重置</button>
@@ -575,199 +575,160 @@
     return fract((p3.xx + p3.yz) * p3.zy);
   }
 
-  // Pixel-Resolved Swirling Silver & Pale Champagne-Gold Stardust Skirt (BH-PF1 Crop 2 & Crop 3!)
-  // Cell sizes & Gaussian radii matched to Nyquist pixel footprint (~1.4-2.4 px) -> crisp jewel pinpoints, ZERO sub-pixel flicker!
-  vec3 evalDriftingStardust(vec2 dpos, float rc, float spinT, float dopplerBoost, float frontFactor, float isFarArch, float swirlCluster) {
-    float innerSkirt = smoothstep(2.60, 4.00, rc) * (1.0 - smoothstep(7.20, 9.20, rc));
-    float outerDrift = smoothstep(4.60, 6.40, rc) * (1.0 - smoothstep(9.00, 11.00, rc));
-    if (innerSkirt <= 0.001 && outerDrift <= 0.001) return vec3(0.0);
+  // Delicate pale-gold & silver-white stardust gathering near bright band edge & drifting outward (BH-PF1 Fig 3!)
+  vec3 evalDriftingStardust(vec2 dpos, float rc, float spinT, float dopplerBoost, float frontFactor) {
+    float edgeGather  = smoothstep(2.40, 4.60, rc) * (1.0 - smoothstep(7.40, 9.50, rc));
+    float outerDrift  = smoothstep(5.40, 7.20, rc) * (1.0 - smoothstep(9.10, 10.90, rc));
+    if (edgeGather <= 0.001 && outerDrift <= 0.001) return vec3(0.0);
 
-    // Keep upper vertical lensed arch crown clean for pure silk light-streamlines (BH-PF1 Crop 6),
-    // while keeping left/right equatorial wings & camera-facing side rich with drifting stardust!
-    float vertCrown = abs(dpos.y) / max(rc, 1.0);
-    float archDustGuard = mix(1.0, 0.18, isFarArch * smoothstep(0.25, 0.82, vertCrown));
-
-    float cluster  = 0.42 + 0.88 * smoothstep(0.22, 0.82, swirlCluster);
-    float camGlint = mix(0.60, 1.50, clamp(frontFactor * 0.55 + smoothstep(0.82, 1.65, dopplerBoost) * 0.55, 0.0, 1.0));
-
-    vec3 silverDot     = vec3(0.96, 0.99, 1.06);
-    vec3 champagneGold = vec3(1.00, 0.80, 0.38);
-    vec3 palePeachGold = vec3(1.00, 0.87, 0.56);
     vec3 acc = vec3(0.0);
+    // Camera-facing & approaching side catches noticeably more warm pale-gold reflection!
+    float camGlint = mix(0.55, 1.45, clamp(frontFactor * 0.55 + smoothstep(0.80, 1.50, dopplerBoost) * 0.55, 0.0, 1.0));
+    vec3 silverDot = vec3(0.96, 0.98, 1.05);
+    vec3 paleGold  = vec3(1.00, 0.86, 0.52);
 
-    // Tier S1: Gathered fine diamond & champagne-gold stardust along the bright accretion skirt (1 cell ~ 8 px)
-    if (innerSkirt > 0.001) {
-      vec2 p1  = rot(dpos, -spinT * 0.34) * 2.85;
+    // Layer S1: Fine gathered stardust reflecting along the luminous band & edge (faster inner drift)
+    if (edgeGather > 0.001) {
+      vec2 p1 = rot(dpos, -spinT * 0.34) * 3.10;
       vec2 id1 = floor(p1);
       vec2 f1  = fract(p1);
+      vec2 j1  = hash22(id1 + vec2(17.3, 41.9));
       float s1 = hash21(id1 + vec2(73.1, 19.7));
-      float thresh1 = mix(0.68, 0.42, clamp(swirlCluster, 0.0, 1.0));
-      if (s1 > thresh1) {
-        vec2 j1  = hash22(id1 + vec2(17.3, 41.9));
-        vec2 c1p = 0.24 + 0.52 * j1;
-        float d1 = length(f1 - c1p);
-        float rDot1 = mix(0.095, 0.145, fract(s1 * 13.7));
-        float tw1 = 0.66 + 0.34 * sin(spinT * 2.4 + s1 * 53.0);
-        float dot1 = (exp(-sq(d1 / rDot1)) * 1.05 + exp(-sq(d1 / (rDot1 * 2.2))) * 0.24) * tw1;
-        float goldMix1 = smoothstep(0.34, 0.82, fract(s1 * 7.9));
-        vec3 col1 = mix(silverDot, mix(palePeachGold, champagneGold, 0.72), goldMix1);
-        acc += col1 * dot1 * innerSkirt * cluster * camGlint * 0.68;
+      if (s1 > 0.52) {
+        vec2 center1 = 0.20 + 0.60 * j1;
+        float d1 = length(f1 - center1);
+        float rDot1 = mix(0.026, 0.056, fract(s1 * 13.7));
+        float tw1 = 0.65 + 0.35 * sin(spinT * 2.4 + s1 * 47.0);
+        float dot1 = (exp(-sq(d1 / rDot1)) * 1.15 + exp(-sq(d1 / (rDot1 * 2.6))) * 0.22) * tw1;
+        float isGold1 = smoothstep(0.46, 0.88, fract(s1 * 7.3));
+        vec3 c1 = mix(silverDot, paleGold, isGold1 * (0.45 + 0.45 * frontFactor));
+        acc += c1 * dot1 * edgeGather * camGlint * 0.62;
       }
     }
 
-    // Tier S2: Drifting pale-gold & pearl stardust scattering gently outward into Zone B negative space (1 cell ~ 13 px)
+    // Layer S2: Sparser pale-gold & pearl stardust gently scattering outward into clear Zone B space
     if (outerDrift > 0.001) {
-      vec2 p2  = rot(dpos, -spinT * 0.20 + 1.47) * 1.75;
+      vec2 p2 = rot(dpos, -spinT * 0.21 + 1.37) * 2.15;
       vec2 id2 = floor(p2);
       vec2 f2  = fract(p2);
+      vec2 j2  = hash22(id2 + vec2(91.7, 13.4));
       float s2 = hash21(id2 + vec2(29.3, 83.5));
-      float thresh2 = mix(0.74, 0.52, clamp(swirlCluster, 0.0, 1.0));
-      if (s2 > thresh2) {
-        vec2 j2  = hash22(id2 + vec2(91.7, 13.4));
-        vec2 c2p = 0.24 + 0.52 * j2;
-        float d2 = length(f2 - c2p);
-        float rDot2 = mix(0.075, 0.120, fract(s2 * 19.3));
-        float tw2 = 0.62 + 0.38 * sin(spinT * 1.7 + s2 * 61.0);
-        float dot2 = (exp(-sq(d2 / rDot2)) * 1.12 + exp(-sq(d2 / (rDot2 * 2.3))) * 0.25) * tw2;
-        float goldMix2 = smoothstep(0.30, 0.78, fract(s2 * 11.3));
-        vec3 col2 = mix(silverDot, champagneGold, goldMix2 * 0.85);
-        acc += col2 * dot2 * outerDrift * (0.65 + 0.45 * camGlint) * 0.66;
+      if (s2 > 0.64) {
+        vec2 center2 = 0.20 + 0.60 * j2;
+        float d2 = length(f2 - center2);
+        float rDot2 = mix(0.022, 0.048, fract(s2 * 19.3));
+        float tw2 = 0.62 + 0.38 * sin(spinT * 1.8 + s2 * 53.0);
+        float dot2 = (exp(-sq(d2 / rDot2)) * 1.10 + exp(-sq(d2 / (rDot2 * 2.5))) * 0.20) * tw2;
+        float isGold2 = smoothstep(0.42, 0.86, fract(s2 * 11.1));
+        vec3 c2 = mix(silverDot, paleGold, isGold2 * 0.72);
+        acc += c2 * dot2 * outerDrift * (0.65 + 0.45 * camGlint) * 0.56;
       }
     }
 
-    return acc * archDustGuard;
+    return acc;
   }
 
-  // V12-1h Balanced Mastery (Silky Water-Ink Gas + Anti-Aliased Luminous Silk Light-Ribbons + Camera-Front Beaming + Pale-Gold Stardust):
-  //   1. Restored creamy continuous water-ink gas body (NO bare CAD wireframe, NO internal black Swiss-cheese holes!)
-  //   2. Anti-aliased soft-edged luminous silk light-ribbons (wide Nyquist-safe Gaussian profiles -> ZERO dotted beading!)
-  //   3. Restrained jewel-like inner core belt (NO blown-out chalk-white donut collar!) + camera-facing approaching richness
-  //   4. Pixel-resolved silver & warm champagne-gold stardust gathering near bright rim & drifting softly outward
+  // V12-1f Continuous Chinese Water-Ink Fluid + Dense Camera-Facing Light-Rays + Pale-Gold Stardust Drift:
+  //   - Continuous smoky-silver ink veil floor (0.26) -> ZERO internal black Swiss-cheese cutouts!
+  //   - Asymmetric soft outer ink-bleed envelope (outerReach) blooms organically like wet ink in water
+  //   - Stronger inward spiral pull + 2nd fine combed ray tier, visibly richer on camera-facing / approaching side
+  //   - Delicate pale-gold & silver stardust gathering near bright edge & scattering outward (r=2.4..10.9)
+  //   - V6 small irregular drifting moonlight-prism halo patches (r=4.20..11.40, 75%+ open void!)
   vec4 evaluateBhpf1Plane(vec2 dpos, float rc, float rin, float spinT, float fireAmt, float gasGain, float dopplerBoost, float isFarArch, float frontFactor) {
     float phi = atan(dpos.y, dpos.x);
     float phiN = fract(phi / TAU);
-    float innerEdge = 1.56 + 0.22 * fbm2(vec2(cos(phi - spinT * 0.38), sin(phi - spinT * 0.38)) * 2.0);
-    float bandOuterCap = smoothstep(innerEdge - 0.24, innerEdge + 0.36, rc) * (1.0 - smoothstep(8.40, 10.30, rc));
-    float bandHalo     = smoothstep(4.00, 5.50, rc) * (1.0 - smoothstep(9.50, 11.45, rc));
+    float innerEdge = 1.56 + 0.22 * fbm2(vec2(cos(phi - spinT * 0.36), sin(phi - spinT * 0.36)) * 2.0);
+    float bandOuterCap = smoothstep(innerEdge - 0.24, innerEdge + 0.36, rc) * (1.0 - smoothstep(8.20, 10.20, rc));
+    float bandHalo     = smoothstep(4.20, 5.60, rc) * (1.0 - smoothstep(9.40, 11.40, rc));
     if (bandOuterCap <= 0.001 && bandHalo <= 0.001) return vec4(0.0);
 
     vec3 diskRgb = vec3(0.0);
     float diskAlpha = 0.0;
-    float q1Out = 0.5;
 
     if (bandOuterCap > 0.001) {
-      float normR = clamp((rc - rin) / max(8.90 - rin, 1.0), 0.0, 1.0);
+      float normR = clamp((rc - rin) / max(8.80 - rin, 1.0), 0.0, 1.0);
       float lr = log(max(rc, 0.55));
-      float inward = 1.55 * pow(max(1.0 - normR, 1e-4), 1.82);
+      float inward = 1.55 * pow(max(1.0 - normR, 1e-4), 1.85);
+      float archBody = mix(1.08, 0.78, pow(max(normR, 1e-4), 0.9));
 
       // Camera-facing & approaching-side light asymmetry (richer & brighter toward the viewer!)
-      float approach = smoothstep(0.80, 1.72, dopplerBoost);
-      float camBias  = clamp(frontFactor * 0.56 + approach * 0.56, 0.0, 1.0);
-      float camRayBoost  = mix(0.64, 1.52, camBias);
-      float archRayBoost = max(camRayBoost, (0.86 + 0.38 * approach) * isFarArch);
+      float camBias = clamp(frontFactor * 0.58 + smoothstep(0.78, 1.55, dopplerBoost) * 0.52, 0.0, 1.0);
+      float camRayBoost = mix(0.68, 1.58, camBias);
+      float archRayBoost = max(camRayBoost, 0.96 * isFarArch);
 
-      // Smooth 2-stage fluid curl warp in isotropic polar space (ZERO atan seam!)
+      // Continuous orbital velocities (LEFT->RIGHT across front, ZERO phase-swap blink)
       float phiSlow = phi - spinT * 0.36 - inward * 0.65;
       float phiMid  = phi - spinT * 0.72 - inward * 1.00;
-      vec3 pBase = vec3(cos(phiSlow) * 0.88, sin(phiSlow) * 0.88, lr * 2.65);
+
+      // Stage 1: orbit-aligned water-ink curl eddies (zero round blobby potholes)
+      vec3 pBase = vec3(cos(phiSlow) * 0.88, sin(phiSlow) * 0.88, lr * 2.80);
       float q1 = fbm3_2(pBase);
-      float q2 = fbm3_2(pBase * 1.28 + vec3(3.2, -2.5, 1.7));
-      q1Out = q1;
+      float q2 = fbm3_2(pBase * 1.25 + vec3(3.1, -2.4, 1.6));
 
-      // Asymmetric soft outer ink-bleed envelope (~6.9..9.5)
-      float outerReach = 7.50 + 1.38 * (q1 - 0.35) + 0.65 * cos(phi - spinT * 0.30 - inward * 0.52);
+      // Asymmetric soft outer ink-bleed envelope (outer edge blooms organically ~6.8..9.4, interior 100% continuous!)
+      float outerReach = 7.45 + 1.35 * (q1 - 0.35) + 0.65 * cos(phi - spinT * 0.30 - inward * 0.55);
       float band = smoothstep(innerEdge - 0.24, innerEdge + 0.36, rc)
-                 * (1.0 - smoothstep(outerReach - 1.55, outerReach + 0.88, rc));
+                 * (1.0 - smoothstep(outerReach - 1.45, outerReach + 0.85, rc));
 
-      // 1) Restored Creamy Water-Ink Gas Base (gives dreamy physical body, softer on upper arch so rays pop!)
+      // Stage 2: continuous silky water-ink flow (墨分五色, minimum veil 0.26 -> ZERO Swiss-cheese holes!)
       float phiInk  = phiMid + (q1 - 0.5) * 0.78;
-      float rInk    = lr * 5.10 + (q2 - 0.5) * 1.70;
+      float rInk    = lr * 5.40 + (q2 - 0.5) * 1.75;
       float inkFlow = fbm3_2(vec3(cos(phiInk) * 0.72, sin(phiInk) * 0.72, rInk));
-      float archMistScale = mix(1.0, 0.52, isFarArch);
-      float inkVeil  = (0.16 + 0.44 * smoothstep(0.14, 0.84, inkFlow)) * archMistScale;
-      float inkPlume = pow(max(smoothstep(0.24, 0.90, inkFlow), 1e-4), 1.60) * (0.58 + 0.42 * q1) * archMistScale;
 
-      // 2) Restrained Jewel-Like Inner Core Belt (luminous in front of sphere, NEVER a fat chalk-white donut!)
-      float coreBelt   = exp(-sq((rc - 2.22) / 0.44)) * (0.58 + 0.32 * q1);
-      float frontFocal = frontFactor * (0.32 + 0.62 * approach) * exp(-sq((rc - 2.28) / 0.62)) * 0.62;
-      float fusionTotal = (coreBelt * 0.76 + frontFocal) * mix(0.86, 1.24, camBias);
+      float inkVeil  = 0.26 + 0.58 * smoothstep(0.14, 0.84, inkFlow);
+      float inkPlume = pow(max(smoothstep(0.24, 0.92, inkFlow), 1e-4), 1.65) * (0.62 + 0.38 * q1);
 
-      // 3) Nyquist-Safe Anti-Aliased Silky Light-Ribbons (wide smooth Gaussian profiles -> ZERO dotted wireframe!)
-      float waveA = 0.52 * sin(phi - spinT * 0.88 - inward * 0.98)
-                  + 0.26 * cos(2.0 * phi - spinT * 1.22 - inward * 1.28 + 0.7);
-      float waveB = 0.42 * cos(phi - spinT * 1.16 - inward * 1.15 + 1.4)
-                  + 0.22 * sin(3.0 * phi - spinT * 1.56 - inward * 1.44);
+      // Primary drawn-in silver-white light-streamlines riding the SAME fluid curl (q1, q2)
+      float phiFB1 = phi - spinT * 1.38 - inward * 1.18 + (q1 - 0.5) * 0.50;
+      float fbRidge = ridge3_2(vec3(cos(phiFB1) * 0.50, sin(phiFB1) * 0.50, lr * 10.2 + (q2 - 0.5) * 1.90));
+      float streamSpine = pow(max(fbRidge, 1e-4), 4.8) * 0.85 * (0.48 + 0.65 * inkFlow);
+      float streamCore  = pow(max(fbRidge, 1e-4), 12.0) * 2.05 * (0.42 + 0.72 * q2);
 
-      float uA = lr * 5.80 + (q1 - 0.5) * 1.95 + waveA;
-      float uB = lr * 9.60 + (q2 - 0.5) * 2.15 + waveB;
+      // Second denser combed light-ray tier (more numerous razor-fine inward-drawn rays, strongest on camera-facing side!)
+      float phiFB2 = phi - spinT * 1.72 - inward * 1.32 + (q2 - 0.5) * 0.42;
+      float fbFine = ridge3_2(vec3(cos(phiFB2) * 0.68, sin(phiFB2) * 0.68, lr * 18.6 + (q1 - 0.5) * 2.25));
+      float fineRays = (pow(max(fbFine, 1e-4), 6.5) * 0.72 + pow(max(fbFine, 1e-4), 15.0) * 1.85)
+                     * (0.35 + 0.85 * camBias);
 
-      float sA  = sin(uA * 3.14159265);
-      float sB  = sin(uB * 3.14159265);
-      float idA = floor(uA + 0.5);
-      float idB = floor(uB + 0.5);
+      float lightStreams = (streamSpine + streamCore + fineRays) * archBody * archRayBoost * mix(1.0, 1.26, isFarArch);
 
-      // Generous silky ribbon widths (0.22..0.38) -> smooth anti-aliased liquid light at every tilt & lensing compression!
-      float wA = mix(0.23, 0.38, q1);
-      float wB = mix(0.20, 0.33, q2) * mix(1.0, 1.32, isFarArch);
-      float profA = exp(-sq(sA / wA)) * 0.68 + exp(-sq(sA / (wA * 0.56))) * 0.95;
-      // Fade finer harmonic gently at tight inner radii & steep back-arch compression so it NEVER aliases into dots!
-      float fineAntiAlias = smoothstep(2.15, 3.35, rc) * mix(1.0, 0.55, isFarArch);
-      float profB = (exp(-sq(sB / wB)) * 0.52 + exp(-sq(sB / (wB * 0.58))) * 0.88) * fineAntiAlias;
+      // Inner fused core ribbon + Silver-Ink / thin opal / delicate pale-gold reflection palette
+      float fusion = exp(-sq((rc - 2.32) / 0.50)) * (0.62 + 0.38 * q1);
 
-      // Long-arc calligraphic feibai streamer envelopes (150-250 deg flowing streams tapering smoothly into the gas!)
-      float envA = smoothstep(0.14, 0.68, 0.48 * q1 + 0.52 * (0.5 + 0.5 * cos(phi - spinT * 1.02 - inward * 0.85 + idA * 2.39996)));
-      float envB = smoothstep(0.18, 0.72, 0.46 * q2 + 0.54 * (0.5 + 0.5 * cos(phi - spinT * 1.42 - inward * 1.05 + idB * 2.39996 + 1.1)));
-
-      // Blend with organic ridge3_2 stream filaments so streams feel liquid & natural rather than geometric wires
-      float phiR = phi - spinT * 1.34 - inward * 1.16 + (q1 - 0.5) * 0.50;
-      float orgRidge = ridge3_2(vec3(cos(phiR) * 0.54, sin(phiR) * 0.54, lr * 8.4 + (q2 - 0.5) * 1.85));
-      float orgStream = (pow(max(orgRidge, 1e-4), 4.2) * 0.65 + pow(max(orgRidge, 1e-4), 9.5) * 1.15) * (0.45 + 0.65 * q2);
-
-      float radialRayFalloff = mix(1.12, 0.54, pow(max(normR, 1e-4), 0.82));
-      float raysCombined = (profA * envA * 0.74 + profB * envB * (0.55 + 0.48 * camBias) + orgStream * 0.68)
-                         * radialRayFalloff * archRayBoost * mix(1.0, 1.18, isFarArch);
-
-      // Palette: creamy moon-silver ink + luminous silver-white light streams + whisper opal + delicate warm champagne-gold
+      vec3 mistCol   = mix(vec3(0.36, 0.44, 0.64), vec3(0.76, 0.82, 0.94), smoothstep(0.25, 0.82, inkFlow));
       vec3 opalWash  = pvPrism(phiN + normR * 0.42 + (q1 - 0.5) * 0.22 - spinT * 0.02, 0.66, fireAmt * 0.64);
-      vec3 mistCol   = mix(vec3(0.35, 0.44, 0.66), vec3(0.76, 0.83, 0.96), smoothstep(0.24, 0.84, inkFlow));
-      vec3 plumeCol  = mix(vec3(0.90, 0.94, 1.02), opalWash, mix(0.18, 0.34, normR));
-      vec3 rayCol    = mix(vec3(0.97, 0.99, 1.06), opalWash, mix(0.10, 0.22, normR));
-      vec3 coreCol   = mix(vec3(0.98, 0.99, 1.05), opalWash, 0.18);
-
-      vec3 champagneGold = vec3(1.00, 0.83, 0.45);
-      float goldWarm = (exp(-sq((rc - 2.08) / 0.42)) * 0.42 + raysCombined * 0.16 * smoothstep(5.2, 2.0, rc))
-                     * (0.35 + 0.65 * camBias);
-      rayCol  = mix(rayCol, champagneGold, clamp(goldWarm * 0.34, 0.0, 0.30));
-      coreCol = mix(coreCol, champagneGold, clamp(goldWarm * 0.38, 0.0, 0.32));
-      float goldGlint = pow(max(orgRidge, 1e-4), 14.0) * smoothstep(5.4, 1.9, rc) * (0.35 + 0.85 * camBias) * 1.15;
+      vec3 plumeCol  = mix(vec3(0.92, 0.95, 1.02), opalWash, mix(0.20, 0.34, normR));
+      vec3 rayCol    = mix(vec3(0.97, 0.99, 1.06), opalWash, 0.16);
+      vec3 champagneGold = vec3(1.00, 0.88, 0.56);
+      float goldWarm = smoothstep(0.65, 1.35, (fusion + streamCore * 0.35) * dopplerBoost) * smoothstep(5.0, 1.9, rc) * (0.35 + 0.65 * frontFactor) * 0.28;
+      rayCol = mix(rayCol, champagneGold, clamp(goldWarm, 0.0, 0.32));
+      float goldLeaf = pow(max(fbFine, 1e-4), 18.0) * smoothstep(5.4, 1.85, rc) * camRayBoost * 1.55;
 
       diskRgb = ((mistCol * inkVeil * 0.42
-                + plumeCol * inkPlume * 0.64
-                + rayCol * raysCombined
-                + coreCol * fusionTotal
-                + champagneGold * goldGlint) * dopplerBoost) * band * gasGain;
-
-      diskAlpha = clamp((inkVeil * 0.22 + inkPlume * 0.24 + raysCombined * 0.26 + fusionTotal * 0.46) * band, 0.0, 0.88);
+                + plumeCol * inkPlume * 0.78
+                + rayCol * (lightStreams + fusion * 0.92)
+                + champagneGold * goldLeaf) * dopplerBoost) * band * gasGain;
+      diskAlpha = clamp((inkVeil * 0.24 + inkPlume * 0.28 + lightStreams * 0.26 + fusion * 0.42) * band, 0.0, 0.82);
     }
 
-    // 4) V6 Small Irregular Drifting Moonlight-Prism Soap-Bubble Patches (r=4.00..11.45, 75%+ pure clear void!)
+    // V6 small irregular drifting moonlight-prism halo patches (r=4.20..11.40, 75%+ open void!)
     vec3 haloRgb = vec3(0.0);
     float haloAlpha = 0.0;
     if (bandHalo > 0.001) {
       vec2 uvH1 = rot(dpos, -spinT * 0.14);
       vec2 uvH2 = rot(dpos, -spinT * 0.09 + 2.10);
-      float hField = 0.62 * fbm2(uvH1 * 0.25 + vec2(1.4, -0.7))
-                   + 0.38 * fbm2(uvH2 * 0.35 + vec2(-2.1, 3.3));
-      float patchMask = smoothstep(0.54, 0.86, hField) * bandHalo * 0.38 * mix(1.0, 0.40, isFarArch);
-      vec3 haloCol = v6ThinFilmPrism(phiN + rc * 0.09 - spinT * 0.03, 0.46, fireAmt * 0.88);
-      haloRgb = haloCol * patchMask * 0.72;
+      float hField = 0.62 * fbm2(uvH1 * 0.26 + vec2(1.4, -0.7))
+                   + 0.38 * fbm2(uvH2 * 0.36 + vec2(-2.1, 3.3));
+      float patchMask = smoothstep(0.58, 0.88, hField) * bandHalo * 0.32;
+      vec3 haloCol = v6ThinFilmPrism(phiN + rc * 0.09 - spinT * 0.03, 0.54, fireAmt * 0.82);
+      haloRgb = haloCol * patchMask * 0.66;
       haloAlpha = patchMask * 0.10;
     }
 
-    // 5) Pixel-Resolved Swirling Silver & Pale Champagne-Gold Stardust Skirt
-    vec3 dustRgb = evalDriftingStardust(dpos, rc, spinT, dopplerBoost, frontFactor, isFarArch, q1Out) * (0.72 + 0.36 * gasGain);
+    // Delicate pale-gold & silver-white stardust reflection & outward scatter (BH-PF1 Fig 3!)
+    vec3 dustRgb = evalDriftingStardust(dpos, rc, spinT, dopplerBoost, frontFactor) * (0.65 + 0.35 * gasGain);
 
-    return vec4(diskRgb + haloRgb + dustRgb, clamp(diskAlpha + haloAlpha + length(dustRgb) * 0.08, 0.0, 0.90));
+    return vec4(diskRgb + haloRgb + dustRgb, clamp(diskAlpha + haloAlpha + length(dustRgb) * 0.08, 0.0, 0.86));
   }
 
   vec4 evaluateOuterRing(vec2 dpos, float frontZ, float rc, float rOuter, float t, float prog, float fireAmt) {
@@ -1130,24 +1091,24 @@
 
       float s = dot(x, n);
 
-      // Edge-on-only sleek fused horizontal light-blade + atmospheric twilight skirt (BH-PF1 0-deg core!)
-      if (edgeVolBlend > 0.02 && r > 1.30 && r < 10.60 && abs(s) < 0.62 && trans > 0.03) {
+      // Edge-on-only sleek fused horizontal light-blade + clean pearlescent silver-blue glow (BH-PF1 0-deg core!)
+      if (edgeVolBlend > 0.02 && r > 1.30 && r < 10.60 && abs(s) < 0.48 && trans > 0.03) {
         vec3 gasdirB = normalize(cross(n, x)) * sdir;
+        float glocB = sqrt(max(1.0 - 1.5 / r, 0.04));
         float betaB = clamp(inversesqrt(max(2.0 * (r - 1.0), 0.22)), 0.0, 0.94);
-        float dopB  = 1.0 / max(1.0 + betaB * dot(gasdirB, normalize(v)) * 0.68, 0.38);
-        float boostB = pow(max(dopB, 0.35), 1.35);
-        float blade = (exp(-sq(s / 0.105)) * 1.15 + exp(-sq(s / 0.24)) * 0.28)
-                    * exp(-sq((r - 2.65) / 2.35)) * edgeVolBlend;
-        vec3 bladeCol = mix(vec3(0.97, 0.99, 1.06), vec3(1.00, 0.86, 0.54), smoothstep(1.05, 1.75, boostB) * 0.28 * smoothstep(4.2, 1.9, r));
-        float stepB = dt * 0.46;
+        float gB = mix(1.0, glocB / max(1.0 + betaB * dot(gasdirB, normalize(v)), 0.12), 0.46);
+        float boostB = pow(max(gB, 0.30), 1.25);
+        float blade = exp(-sq(s / 0.12)) * exp(-sq((r - 2.75) / 1.90)) * edgeVolBlend;
+        vec3 bladeCol = mix(vec3(0.95, 0.97, 1.04), vec3(1.00, 0.90, 0.70), smoothstep(0.95, 1.55, boostB) * 0.30 * smoothstep(3.8, 2.0, r));
+        float stepB = dt * 0.42;
         emitc += trans * bladeCol * blade * boostB * stepB * uGasGain * fadeAlpha;
-        // Dreamy dark-celadon / moonlight under-mist skirt just below/around the equatorial stardust plane (BH-PF1 Crop 2!)
-        float softGlow = exp(-sq((s + 0.12) / 0.46)) * exp(-sq((r - 4.5) / 3.1)) * edgeVolBlend * 0.11;
-        emitc += trans * vec3(0.36, 0.46, 0.72) * softGlow * dt * uGasGain * fadeAlpha;
-        trans *= exp(-blade * stepB * 0.44);
+        // Soft analytical pearlescent silver-blue glow above/below horizontal blade at 0 deg (ZERO neon rainbow stripe!)
+        float softGlow = exp(-sq(s / 0.38)) * exp(-sq((r - 3.8) / 2.6)) * edgeVolBlend * 0.08;
+        emitc += trans * vec3(0.42, 0.50, 0.74) * softGlow * dt * uGasGain * fadeAlpha;
+        trans *= exp(-blade * stepB * 0.40);
       }
 
-      // Exact equatorial plane crossing: separated silk light-streamlines + blazing front core + 3-tier gold/silver stardust
+      // Exact equatorial plane crossing: 40b8173 gas + crisp flowing light-rays + small irregular V6 halo patches + Zone C + feed
       if (s * sPrev < 0.0 && trans > 0.04) {
         float tc = sPrev / (sPrev - s);
         vec3 xc = mix(xPrev, x, tc);
@@ -1155,20 +1116,17 @@
         if (rc > 1.35 && rc < 11.50) {
           vec2 dposA = vec2(xc.x, dot(xc, e2));
           vec3 gasdirA = normalize(cross(n, xc)) * sdir;
+          float glocA = sqrt(max(1.0 - 1.5 / rc, 0.04));
           float betaA = clamp(inversesqrt(max(2.0 * (rc - 1.0), 0.22)), 0.0, 0.94);
-          // True Doppler beaming WITHOUT artificial front-center redshift dimming (front ribbon stays incandescent!)
-          float dopA = 1.0 / max(1.0 + betaA * dot(gasdirA, normalize(v)) * 0.70, 0.36);
-          float boostA = pow(max(dopA, 0.35), 1.42);
+          float gA = mix(1.0, glocA / max(1.0 + betaA * dot(gasdirA, normalize(v)), 0.12), 0.58);
+          float boostA = pow(max(gA, 0.28), 1.48);
           float isFarArch = (xc.z < 0.0) ? 1.0 : 0.0;
-          float frontFactor = smoothstep(-0.35, 0.72, xc.z / max(rc, 1.0));
+          float frontFactor = smoothstep(-0.45, 0.70, xc.z / max(rc, 1.0));
           vec4 rayLayer = evaluateBhpf1Plane(dposA, rc, rin, uSpinPhase, uFire, uGasGain, boostA, isFarArch, frontFactor);
-          // At 0 deg, attenuate ONLY flat inner foreground gas while letting outer wing stardust & back arches shine!
-          float wingKeep = smoothstep(3.2, 6.2, rc);
-          float fgGuard = (xc.z > 0.0 && edgeVolBlend > 0.02) ? mix(1.0 - edgeVolBlend * 0.68, 1.0 - edgeVolBlend * 0.25, wingKeep) : 1.0;
+          // Grazing guard ONLY on flat foreground crossing so bent upper/lower arch streamlines stay razor-sharp even at 0 deg!
+          float fgGuard = (xc.z > 0.0 && edgeVolBlend > 0.02) ? (1.0 - edgeVolBlend * 0.65) : 1.0;
           emitc += trans * rayLayer.rgb * fgGuard * fadeAlpha;
-          // Higher front-core occlusion so the blazing inner front ribbon drapes solidly IN FRONT of the dark sphere!
-          float frontCoreOcc = (xc.z > 0.0) ? mix(0.64, 0.90, smoothstep(3.4, 2.0, rc)) : 0.62;
-          trans *= 1.0 - rayLayer.a * fgGuard * frontCoreOcc;
+          trans *= 1.0 - rayLayer.a * fgGuard * 0.62;
         }
         if (rc > 10.6 && rc < rClip && planeCrossFade > 0.02) {
           vec2 dpos = vec2(xc.x, dot(xc, e2));
@@ -1203,7 +1161,7 @@
     if (!captured && dot(x, x) < 4.0) captured = true;
     float shadowDepth = Z0 - sqrt(max(B_CRIT * B_CRIT - bImp * bImp, 0.0));
 
-    // Analytical smooth edge-on Zone C aurora veil + BH-PF1 Omega-arch meniscus fillet & focal flare!
+    // Analytical smooth edge-on Zone C aurora veil (ZERO zebra raymarch stepping, ZERO blown-out white bar!)
     if (edgeVolBlend > 0.02) {
       float rHoriz = abs(pr.x);
       float yHoriz = abs(pr.y);
@@ -1212,27 +1170,7 @@
       float veil = exp(-sq(yHoriz / 0.34)) * horizSpan * edgeVolBlend;
       vec3 veilCol = pvPrism(clamp(pr.x / (rOuter * 1.4), -1.0, 1.0) * 0.45 + 0.25 - uTime * 0.04, 0.42, uFire * 0.95);
       emitc += trans * veilCol * veil * litSide * 0.44 * fadeAlpha;
-
-      // BH-PF1 Omega-arch meniscus fillet: smoothly funnels the upper/lower photon arches into the bright equatorial wings!
-      float xRatio = rHoriz / B_CRIT;
-      float yMeniscus = B_CRIT * 0.34 / max(xRatio - 0.62, 0.30);
-      float meniscusSpan = smoothstep(0.92, 1.18, xRatio) * (1.0 - smoothstep(1.65, 2.55, xRatio));
-      float meniscus = exp(-sq((yHoriz - yMeniscus * 0.55) / (0.36 * B_CRIT))) * meniscusSpan * edgeVolBlend;
-      float wingDop = mix(1.28, 0.78, smoothstep(-B_CRIT * 1.5, B_CRIT * 1.5, pr.x));
-      emitc += vec3(0.94, 0.96, 1.04) * meniscus * wingDop * 0.36 * uGasGain * fadeAlpha;
-
-      // Subtle approaching-rim anamorphic starlight focal gleam (BH-PF1 photon-ring/equator nexus!)
-      vec2 nexusPos = vec2(-B_CRIT * 0.96, 0.0);
-      vec2 dNex = pr - nexusPos;
-      float focalFlare = (exp(-sq(dNex.x / 0.52) - sq(dNex.y / 0.20)) * 0.58
-                       +  exp(-sq(dNex.x / 1.85) - sq(dNex.y / 0.085)) * 0.34) * edgeVolBlend;
-      emitc += mix(vec3(1.00, 1.00, 1.06), vec3(1.00, 0.88, 0.58), 0.28) * focalFlare * uGasGain * fadeAlpha;
     }
-
-    // Soft analytical inner-belt atmospheric radiance bloom (subtle incandescent glow, NEVER chalky whiteout!)
-    float innerAura = exp(-sq(max(bImp - B_CRIT * 1.02, 0.0) / (B_CRIT * 0.56))) * smoothstep(B_CRIT * 0.86, B_CRIT * 1.05, bImp);
-    float auraAsym  = mix(1.22, 0.78, smoothstep(-B_CRIT * 1.4, B_CRIT * 1.4, pr.x));
-    emitc += mix(vec3(0.82, 0.88, 1.02), vec3(1.00, 0.90, 0.68), 0.20) * innerAura * auraAsym * 0.058 * uGasGain * fadeAlpha;
 
     // ----------------------------------------------------------------
     // Layer 1: TRUE 3D Spherical-Normal Horizon Corona (Fig 5!)
@@ -1802,7 +1740,7 @@
     if (Math.abs(diff) < 0.003) state.bubble = state.bubbleTarget;
     else state.bubble += Math.sign(diff) * Math.min(Math.abs(diff), dt * speed);
 
-    const liveElevDeg = state.autoOrbit ? Math.sin(state.simTime * 0.20 + 0.18) * 16.5 + 5.0 : state.elevDeg;
+    const liveElevDeg = state.autoOrbit ? Math.sin(state.simTime * 0.22 + 0.45) * 20.0 + 4.0 : state.elevDeg;
     const liveRollDeg = state.autoOrbit ? state.rollDeg + Math.sin(state.simTime * 0.14 + 0.8) * 5.5 : state.rollDeg;
     const liveRollRad = liveRollDeg * Math.PI / 180;
     const liveElevRad = liveElevDeg * Math.PI / 180;
