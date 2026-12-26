@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Event Horizon · 视界沙盘（V12-3 · 月相熔浆与星云分界）</title>
+  <title>Event Horizon · 视界沙盘（V12-4 · 银白烈焰与克尔月相弧）</title>
   <style>
     :root {
       --bg: #02030a;
@@ -274,7 +274,7 @@
 
   <aside id="drawer" class="drawer" aria-label="状态与美学实验台">
     <div class="drawer-head">
-      <h2>视界美学与状态台 · V12-3 月相熔浆</h2>
+      <h2>视界美学与状态台 · V12-4 银白烈焰与月相弧</h2>
       <div style="display:flex;gap:4px;">
         <button id="btnPause">暂停</button>
         <button id="btnResetAll">重置</button>
@@ -561,185 +561,138 @@
     return mix(pastel, vec3(1.00, 1.00, 1.04), clamp(whiteCore, 0.0, 1.0));
   }
 
-  // V6 exact pearlescent moonlight prism (soft pastel floor 0.56..1.0 + whiteCore -> NEVER garish rainbow asphalt!)
-  vec3 v6ThinFilmPrism(float phase, float whiteCore, float fireAmt) {
-    vec3 spec = 0.56 + 0.44 * cos(TAU * (phase + vec3(0.00, 0.31, 0.64)));
-    spec = mix(vec3(0.95, 0.97, 1.00), spec * vec3(1.04, 1.00, 1.12), clamp(fireAmt * 0.65, 0.0, 0.88));
-    return mix(spec, vec3(1.00, 1.00, 1.03), clamp(whiteCore, 0.0, 1.0));
+  // Pure lunar-celestial opal palette (ZERO muddy/olive green!):
+  // cycles strictly through glacial ice-cyan -> starlight sapphire -> pale amethyst -> translucent pearl-rose.
+  vec3 celestialOpal(float phase, float whiteCore, float fireAmt) {
+    float p = fract(phase) * 4.0;
+    vec3 c0 = vec3(0.82, 0.92, 1.08); // glacial ice-cyan
+    vec3 c1 = vec3(0.74, 0.83, 1.10); // starlight sapphire-blue
+    vec3 c2 = vec3(0.92, 0.79, 1.10); // pale amethyst-lavender
+    vec3 c3 = vec3(1.04, 0.88, 1.04); // translucent pearl-rose
+    vec3 raw = (p < 1.0) ? mix(c0, c1, smoothstep(0.0, 1.0, p))
+             : (p < 2.0) ? mix(c1, c2, smoothstep(1.0, 2.0, p))
+             : (p < 3.0) ? mix(c2, c3, smoothstep(2.0, 3.0, p))
+                         : mix(c3, c0, smoothstep(3.0, 4.0, p));
+    vec3 tinted = mix(vec3(0.95, 0.97, 1.02), raw, clamp(fireAmt * 0.84, 0.0, 0.95));
+    return mix(tinted, vec3(1.00, 1.00, 1.05), clamp(whiteCore, 0.0, 1.0));
   }
 
-  // Seamless 2D hash returning [0,1)^2 for jittered pinpoint stardust (ZERO atan seam, single-cell O(1))
-  vec2 hash22(vec2 p) {
-    vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
-    p3 += dot(p3, p3.yzx + 33.33);
-    return fract((p3.xx + p3.yz) * p3.zy);
-  }
-
-  // Pixel-resolved delicate silver-white & whisper champagne-gold stardust gathering along the outer nebula edge
-  vec3 evalDriftingStardust(vec2 dpos, float rc, float spinT, float dopplerBoost, float frontFactor, float swirlCluster) {
-    float edgeGather = smoothstep(3.40, 4.90, rc) * (1.0 - smoothstep(7.60, 9.60, rc));
-    float outerDrift = smoothstep(5.40, 7.20, rc) * (1.0 - smoothstep(9.20, 11.00, rc));
-    if (edgeGather <= 0.001 && outerDrift <= 0.001) return vec3(0.0);
-
-    vec3 acc = vec3(0.0);
-    float cluster  = 0.45 + 0.85 * smoothstep(0.22, 0.84, swirlCluster);
-    float camGlint = mix(0.55, 1.48, clamp(frontFactor * 0.50 + smoothstep(0.80, 1.65, dopplerBoost) * 0.58, 0.0, 1.0));
-    vec3 silverDot = vec3(0.96, 0.99, 1.06);
-    vec3 sacredGold = vec3(1.00, 0.82, 0.40);
-
-    // Layer S1: Fine pixel-resolved stardust embedded along the outer nebula dust edge
-    if (edgeGather > 0.001) {
-      vec2 p1  = rot(dpos, -spinT * 0.30) * 3.00;
-      vec2 id1 = floor(p1);
-      vec2 f1  = fract(p1);
-      float s1 = hash21(id1 + vec2(73.1, 19.7));
-      if (s1 > mix(0.72, 0.48, clamp(swirlCluster, 0.0, 1.0))) {
-        vec2 j1 = hash22(id1 + vec2(17.3, 41.9));
-        vec2 center1 = 0.24 + 0.52 * j1;
-        float d1 = length(f1 - center1);
-        float rDot1 = mix(0.072, 0.118, fract(s1 * 13.7));
-        float tw1 = 0.66 + 0.34 * sin(spinT * 2.3 + s1 * 47.0);
-        float dot1 = (exp(-sq(d1 / rDot1)) * 1.08 + exp(-sq(d1 / (rDot1 * 2.2))) * 0.22) * tw1;
-        float isGold1 = smoothstep(0.62, 0.92, fract(s1 * 7.3));
-        vec3 c1 = mix(silverDot, sacredGold, isGold1 * (0.45 + 0.45 * frontFactor));
-        acc += c1 * dot1 * edgeGather * cluster * camGlint * 0.58;
-      }
-    }
-
-    // Layer S2: Sparser silver & subtle gold stardust drifting outward into clear Zone B negative space
-    if (outerDrift > 0.001) {
-      vec2 p2  = rot(dpos, -spinT * 0.18 + 1.37) * 1.85;
-      vec2 id2 = floor(p2);
-      vec2 f2  = fract(p2);
-      float s2 = hash21(id2 + vec2(29.3, 83.5));
-      if (s2 > 0.68) {
-        vec2 j2 = hash22(id2 + vec2(91.7, 13.4));
-        vec2 center2 = 0.24 + 0.52 * j2;
-        float d2 = length(f2 - center2);
-        float rDot2 = mix(0.060, 0.098, fract(s2 * 19.3));
-        float tw2 = 0.62 + 0.38 * sin(spinT * 1.7 + s2 * 53.0);
-        float dot2 = (exp(-sq(d2 / rDot2)) * 1.12 + exp(-sq(d2 / (rDot2 * 2.2))) * 0.20) * tw2;
-        float isGold2 = smoothstep(0.60, 0.90, fract(s2 * 11.1));
-        vec3 c2 = mix(silverDot, sacredGold, isGold2 * 0.72);
-        acc += c2 * dot2 * outerDrift * (0.65 + 0.45 * camGlint) * 0.54;
-      }
-    }
-
-    return acc;
-  }
-
-  // V12-3b Moon-Phase Boiling Silver-White Molten Surge + Sacred Gold Tangent Arc + Dark-Veined Outer Nebula Dust:
-  //   1. Asymmetric approaching left molten surge (r < rBoundary): high-contrast boiling silver-white + thin-opal shear ridges (Interstellar Fig 4/5!)
-  //   2. Sacred champagne-gold outer tangent arcs (1-2 crisp organic divine arcs kissing ONLY the outer lip of the left molten crest!)
-  //   3. Crisp material transition at rBoundary -> semi-translucent dark-veined smoky cosmic nebula dust (Fig 2 & Fig 3!)
-  //   4. V6 small irregular drifting moonlight-prism patches in open Zone B (r=4.6..11.4, 75%+ clear void)
+  // V12-4 Silver-White Flame-Torn Molten Plasma + Ultra-Fine Gilded Dust Mist + Dark-Veined Outer Nebula:
+  //   1. High-contrast flame-licking silver-white + celestial-opal plasma on approaching left with flow-stretched irregular dark rifts (Fig 2!)
+  //   2. ZERO atan seam (all polar harmonics use exact integer phi multiples!), ZERO green anywhere, ZERO flat 2D dots inside disk!
+  //   3. Ultra-delicate breathing gilded champagne-gold powder clinging ONLY to broken outer left flame tips (NO solid yellow bar!)
+  //   4. Crisp material transition at jagged flame tips -> cool semi-translucent dark-veined cosmic nebula dust
+  //   5. V6 small irregular drifting lunar-opal wisps in Zone B (ZERO green!)
   vec4 evaluateBhpf1Plane(vec2 dpos, float rc, float rin, float spinT, float fireAmt, float gasGain, float dopplerBoost, float isFarArch, float frontFactor) {
     float phi = atan(dpos.y, dpos.x);
     float phiN = fract(phi / TAU);
     float innerEdge = 1.56 + 0.16 * fbm2(vec2(cos(phi - spinT * 0.36), sin(phi - spinT * 0.36)) * 2.0);
-    float bandOuterCap = smoothstep(innerEdge - 0.20, innerEdge + 0.28, rc) * (1.0 - smoothstep(8.45, 10.35, rc));
-    float bandHalo     = smoothstep(4.65, 6.05, rc) * (1.0 - smoothstep(9.50, 11.45, rc));
+    float bandOuterCap = smoothstep(innerEdge - 0.18, innerEdge + 0.28, rc) * (1.0 - smoothstep(8.45, 10.35, rc));
+    float bandHalo     = smoothstep(4.85, 6.25, rc) * (1.0 - smoothstep(9.50, 11.45, rc));
     if (bandOuterCap <= 0.001 && bandHalo <= 0.001) return vec4(0.0);
 
     vec3 diskRgb = vec3(0.0);
     float diskAlpha = 0.0;
-    float q1Out = 0.5;
 
     if (bandOuterCap > 0.001) {
       float normR = clamp((rc - rin) / max(8.90 - rin, 1.0), 0.0, 1.0);
       float lr = log(max(rc, 0.55));
-      float inward = 1.52 * pow(max(1.0 - normR, 1e-4), 1.78);
+      float inward = 1.58 * pow(max(1.0 - normR, 1e-4), 1.75);
 
       // Continuous orbital velocities (LEFT->RIGHT across front, ZERO phase-swap blink)
-      float phiSlow = phi - spinT * 0.36 - inward * 0.65;
-      float phiMid  = phi - spinT * 0.78 - inward * 1.06;
+      float phiSlow  = phi - spinT * 0.36 - inward * 0.68;
+      float phiFlame = phi - spinT * 0.88 - inward * 1.18;
+      float phiLick  = phi - spinT * 1.42 - inward * 1.42;
 
-      // Stage 1: Orbit-aligned fluid curl eddies (q1, q2) in seamless polar space
-      vec3 pBase = vec3(cos(phiSlow) * 0.88, sin(phiSlow) * 0.88, lr * 2.75);
+      // Stage 1: Macro orbit-aligned fluid curl eddies (q1, q2) in seamless integer-harmonic polar space
+      vec3 pBase = vec3(cos(phiSlow) * 0.90, sin(phiSlow) * 0.90, lr * 2.85);
       float q1 = fbm3_2(pBase);
-      float q2 = fbm3_2(pBase * 1.35 + vec3(3.1, -2.4, 1.6));
-      q1Out = q1;
+      float q2 = fbm3_2(pBase * 1.42 + vec3(3.1, -2.4, 1.6));
 
-      // Strong 4.5x asymmetric approaching force peaking on LEFT / FRONT-LEFT (Interstellar Fig 4 red arrow!)
-      // Left approaching wing boils with surging molten momentum; right receding wing pulls tight into dark quiet dust!
+      // Strong asymmetric approaching force peaking on LEFT / FRONT-LEFT (receding right side drops into quiet dark mist!)
       float moonDisk = 0.5 + 0.5 * cos(phi - 2.72);
       float approach = smoothstep(0.76, 1.88, dopplerBoost);
       float moltenForce = clamp(approach * 0.62 + pow(max(moonDisk, 1e-4), 1.55) * 0.58 + frontFactor * 0.16, 0.0, 1.38);
 
-      // Dynamic turbulent boundary separating INNER MOLTEN LIGHT from OUTER NEBULA DUST (Fig 2!)
-      // Surges outward to ~5.2 on the blazing left molten crest, pulls tight to ~2.75 on the quiet receding right side!
-      float rBoundary = 2.65 + 1.92 * moltenForce + 0.68 * (q1 - 0.5);
+      // Stage 2: High-contrast roaring flame turbulence stretched along curved orbital flow (ALL exact integer phi -> ZERO seam!)
+      float warpA = (q1 - 0.5) * 1.05;
+      float warpR = (q2 - 0.5) * 2.55;
+      float flameBody = fbm3_3(vec3(cos(phiFlame + warpA) * 0.82, sin(phiFlame + warpA) * 0.82, lr * 6.00 + warpR));
+      float flameRibs = ridge3_2(vec3(cos(phiLick + warpA * 0.72) * 0.68, sin(phiLick + warpA * 0.72) * 0.68, lr * 10.60 + warpR));
+      float flameFork = ridge3_2(vec3(cos(2.0 * phiFlame + warpA * 1.2 + 0.9) * 0.56, sin(2.0 * phiFlame + warpA * 1.2 + 0.9) * 0.56, lr * 7.60 - warpR * 0.85));
+
+      // Jagged flame-licked outer boundary separating roaring silver-white plasma fire from dark outer nebula dust!
+      float rBoundary = 2.72 + 1.98 * moltenForce + (q1 - 0.5) * 1.08 + (flameBody - 0.5) * 0.98;
       float outerReach = 7.75 + 1.40 * (q1 - 0.35) + 0.55 * cos(phi - spinT * 0.28 - inward * 0.50);
 
-      float innerMask = smoothstep(innerEdge - 0.18, innerEdge + 0.28, rc)
-                      * (1.0 - smoothstep(rBoundary - 0.54, rBoundary + 0.34, rc));
-      float outerDustMask = smoothstep(rBoundary - 0.42, rBoundary + 0.34, rc)
+      float innerMask = smoothstep(innerEdge - 0.16, innerEdge + 0.26, rc)
+                      * (1.0 - smoothstep(rBoundary - 0.58, rBoundary + 0.36, rc));
+      float outerDustMask = smoothstep(rBoundary - 0.44, rBoundary + 0.34, rc)
                           * (1.0 - smoothstep(outerReach - 1.50, outerReach + 0.90, rc));
 
-      // Stage 2: High-contrast boiling shear turbulence (sculptural molten plasma vs flat white cream!)
-      float phiInk  = phiMid + (q1 - 0.5) * 0.92;
-      float rInk    = lr * 5.60 + (q2 - 0.5) * 2.10;
-      float inkFlow = fbm3_2(vec3(cos(phiInk) * 0.80, sin(phiInk) * 0.80, rInk));
+      // 1) ZONE A-INNER: Interstellar Fig-2 Roaring Silver-White Flame Tongues with Flow-Stretched Irregular Dark Rifts!
+      //    Breaks up Fig 1's solid white paste completely: high-contrast flaming tongues split apart leaving dark smoky gaps!
+      float flameEnergy = flameBody * 0.50 + flameRibs * 0.29 + flameFork * 0.27;
+      float radialTear = smoothstep(1.92, 4.85, rc);
+      float tearLo = mix(0.29, 0.45, radialTear);
+      float tearHi = mix(0.64, 0.83, radialTear);
+      float flameTear = smoothstep(tearLo, tearHi, flameEnergy);
+      // Secondary sharp flow-aligned dark gashes carving organic voids between roaring fire tongues
+      float darkGash = smoothstep(0.22, 0.56, flameBody * 0.65 + q2 * 0.35);
+      float flameDensity = flameTear * mix(0.24, 1.0, darkGash);
 
-      float phiFB = phi - spinT * 1.36 - inward * 1.22 + (q1 - 0.5) * 0.62;
-      float fbRidge = ridge3_2(vec3(cos(phiFB) * 0.58, sin(phiFB) * 0.58, lr * 10.4 + (q2 - 0.5) * 2.25));
-      float fbShear = ridge3_2(vec3(cos(phiFB * 1.12 + 1.3) * 0.72, sin(phiFB * 1.12 + 1.3) * 0.72, lr * 6.8 - (q1 - 0.5) * 1.8));
+      float flameSpines = pow(max(flameRibs, 1e-4), 2.35) * (0.48 + 0.85 * q2)
+                        + pow(max(flameFork, 1e-4), 3.10) * (0.44 + 0.78 * moltenForce);
+      float innerFlameRoot = exp(-sq((rc - 2.02) / 0.36)) * (0.20 + 0.80 * flameTear) * mix(0.14, 0.56, clamp(moltenForce / 1.22, 0.0, 1.0));
+      float powerDensity = mix(0.22, 1.26, clamp(moltenForce / 1.22, 0.0, 1.0)) * mix(1.0, 0.92, isFarArch);
+      float moltenTotal = (flameDensity * (0.34 + 0.94 * flameSpines) + innerFlameRoot) * powerDensity;
 
-      // 1) ZONE A-INNER: High-contrast boiling silver-white + translucent thin-opal MOLTEN PLASMA SURGE!
-      //    Dark-to-bright boiling shear folds preserve sculptural liquid texture even inside the brightest left surge!
-      float moltenTrough = 0.20 + 0.76 * pow(max(smoothstep(0.18, 0.86, inkFlow), 1e-4), 1.45);
-      float moltenVeins  = pow(max(fbShear, 1e-4), 2.4) * (0.48 + 0.78 * q2)
-                         + pow(max(fbRidge, 1e-4), 4.2) * (0.52 + 0.92 * moltenForce);
-      float innerCoreSurge = exp(-sq((rc - 2.12) / 0.48)) * mix(0.16, 0.82, clamp(moltenForce / 1.20, 0.0, 1.0));
-      float powerDensity = mix(0.24, 1.38, clamp(moltenForce / 1.22, 0.0, 1.0)) * mix(1.0, 0.96, isFarArch);
-      float moltenTotal = (moltenTrough * 0.46 + moltenVeins * 0.74 + innerCoreSurge * 0.78) * powerDensity;
+      // Sculptural lunar-silver + celestial-opal fire shading (ZERO green! Translucent ice-blue/lavender flame edges -> pure silver-white cores!)
+      vec3 riftEmber = vec3(0.07, 0.10, 0.20) * (1.0 - flameTear) * 0.22;
+      vec3 opalFire  = celestialOpal(phiN + normR * 0.48 + (q1 - 0.5) * 0.28 - spinT * 0.025, 0.36, fireAmt * 0.95);
+      float hotSpine = smoothstep(0.62, 1.52, moltenTotal);
+      vec3 moltenCol = mix(opalFire, vec3(1.00, 1.00, 1.06), mix(0.18, 0.94, hotSpine));
 
-      // Preserve translucent ice-opal / pale-lavender fire in molten mid-tones, pure silver-white ONLY at boiling hot crests!
-      float hotCrest = smoothstep(0.62, 1.48, moltenTotal);
-      vec3 opalMid   = mix(vec3(0.74, 0.84, 1.02), pvPrism(phiN + normR * 0.52 + (q1 - 0.5) * 0.30 - spinT * 0.025, 0.46, fireAmt * 0.95), 0.58);
-      vec3 moltenCol = mix(opalMid, vec3(1.00, 1.00, 1.06), mix(0.32, 0.92, hotCrest));
-
-      // 2) SACRED CHAMPAGNE-GOLD OUTER TANGENT ARCS (1-2 crisp, restrained divine arcs kissing ONLY the outer lip of the left molten crest!)
-      float crestArcAng = smoothstep(-0.08, 0.52, cos(phi - 2.74));
-      float crestOnly   = smoothstep(0.54, 0.98, moltenForce) * crestArcAng;
-      float arcWarp     = (q1 - 0.5) * 0.42 + (q2 - 0.5) * 0.24;
-      float rArcPrimary = rBoundary + 0.08 + arcWarp;
-      float rArcOuter   = rBoundary + 0.56 + arcWarp * 1.25;
-      float arc1 = exp(-sq((rc - rArcPrimary) / 0.145)) * (0.58 + 0.65 * smoothstep(0.22, 0.84, fbShear));
-      float arc2 = exp(-sq((rc - rArcOuter)   / 0.110)) * smoothstep(0.46, 0.92, fbRidge) * 0.72;
-      float arcGlow = exp(-sq((rc - rArcPrimary) / 0.44)) * 0.24 * smoothstep(0.32, 0.88, inkFlow);
-      float sacredGoldAmt = crestOnly * (arc1 * 1.15 + arc2 * 0.85 + arcGlow)
-                          * smoothstep(innerEdge + 0.35, innerEdge + 1.05, rc)
+      // 2) ULTRA-DELICATE GILDED CHAMPAGNE-GOLD POWDER MIST (鎏金碎雾微光 — ZERO solid yellow stripe!)
+      //    Fine breathing gold-leaf micro-shimmer clinging ONLY to the broken feathery tips of the left silver-white flames!
+      float crestArcAng = smoothstep(-0.04, 0.54, cos(phi - 2.74));
+      float crestOnly   = smoothstep(0.52, 0.98, moltenForce) * crestArcAng;
+      float tipMistBand = smoothstep(rBoundary - 0.78, rBoundary + 0.02, rc)
+                        * (1.0 - smoothstep(rBoundary + 0.14, rBoundary + 1.42, rc));
+      float flameWisp   = smoothstep(0.30, 0.82, flameBody * 0.68 + flameRibs * 0.32);
+      // Two fine-grain powdery volumetric shimmer octaves (exact integer phi -> ZERO seam!)
+      float pFine1 = pow(max(vnoise3(vec3(cos(phiLick) * 7.0, sin(phiLick) * 7.0, lr * 34.0 + spinT * 0.20)), 1e-4), 3.1);
+      float pFine2 = pow(max(vnoise3(vec3(cos(2.0 * phiSlow) * 12.0, sin(2.0 * phiSlow) * 12.0, lr * 54.0 - spinT * 0.16)), 1e-4), 3.6);
+      float powderShimmer = (pFine1 * 0.78 + pFine2 * 1.35) * (0.58 + 0.42 * flameRibs);
+      float gildedDustAmt = crestOnly * tipMistBand * flameWisp * powderShimmer
+                          * smoothstep(innerEdge + 0.52, innerEdge + 1.20, rc)
                           * (1.0 - smoothstep(outerReach - 0.75, outerReach + 0.35, rc));
-      vec3 sacredGoldCol = mix(vec3(1.00, 0.74, 0.28), vec3(1.00, 0.89, 0.54), clamp(arc1, 0.0, 1.0));
+      vec3 gildedCol = mix(vec3(0.99, 0.87, 0.55), vec3(1.00, 0.95, 0.76), clamp(pFine2 * 1.4, 0.0, 1.0));
 
-      // 3) ZONE A-OUTER: Crisp Material Boundary into Semi-Translucent Dark-Veined Cosmic Nebula Dust (Fig 2 & Fig 3!)
-      //    Moody smoky blue-slate dust with dark absorption lanes + backlit rim right outside rBoundary!
-      float dustTurb = smoothstep(0.18, 0.86, 0.54 * inkFlow + 0.46 * q2);
-      float dustVeins = smoothstep(0.15, 0.85, 1.0 - dustTurb); // dark smoky dust veins occluding background cleanly!
-      float dustFilaments = pow(max(fbShear, 1e-4), 3.4) * (0.26 + 0.58 * dustTurb);
-      float rimBacklit = exp(-sq((rc - (rBoundary + 0.38)) / 0.68)) * (0.28 + 0.72 * moltenForce) * dustTurb;
+      // 3) ZONE A-OUTER: Semi-Translucent Dark-Veined Cosmic Nebula Dust (ZERO 2D flat dots, ZERO green!)
+      float dustTurb = smoothstep(0.18, 0.86, 0.54 * flameBody + 0.46 * q2);
+      float dustVeins = smoothstep(0.15, 0.85, 1.0 - dustTurb);
+      float dustFilaments = pow(max(flameFork, 1e-4), 3.2) * (0.24 + 0.56 * dustTurb);
+      float rimBacklit = exp(-sq((rc - (rBoundary + 0.34)) / 0.62)) * (0.24 + 0.68 * moltenForce) * dustTurb * flameWisp;
 
-      vec3 darkNebulaCol = vec3(0.06, 0.09, 0.17);
-      vec3 litNebulaCol  = mix(vec3(0.28, 0.37, 0.58), mix(vec3(0.74, 0.82, 0.96), opalMid, 0.36), dustTurb);
-      float outerSideBias = mix(0.48, 1.12, clamp(moltenForce / 1.22, 0.0, 1.0));
+      vec3 darkNebulaCol = vec3(0.05, 0.08, 0.16);
+      vec3 litNebulaCol  = mix(vec3(0.24, 0.33, 0.54), mix(vec3(0.72, 0.80, 0.96), opalFire, 0.34), dustTurb);
+      float outerSideBias = mix(0.46, 1.08, clamp(moltenForce / 1.22, 0.0, 1.0));
 
-      vec3 outerNebulaRgb = (darkNebulaCol * dustVeins * 0.36
-                          +  litNebulaCol * (dustTurb * 0.30 + dustFilaments * 0.42 + rimBacklit * 0.48))
+      vec3 outerNebulaRgb = (darkNebulaCol * dustVeins * 0.34
+                          +  litNebulaCol * (dustTurb * 0.28 + dustFilaments * 0.38 + rimBacklit * 0.44))
                           * outerSideBias * outerDustMask;
 
-      // Real volumetric smoky occlusion on the foreground side (Fig 3: dark foreground dust band cleanly occludes
-      // the underside secondary lensed ring behind it, preventing a fake sticker-circle overlay!)
-      float innerAlpha = clamp(moltenTotal * 0.58 * innerMask, 0.0, 0.94);
+      float innerAlpha = clamp((moltenTotal * 0.54 + (1.0 - flameTear) * 0.10) * innerMask, 0.0, 0.93);
       float outerAlpha = clamp((dustVeins * mix(0.32, 0.68, frontFactor) + dustTurb * mix(0.18, 0.34, frontFactor) + dustFilaments * 0.14) * outerDustMask, 0.0, 0.76);
 
-      diskRgb = (moltenCol * moltenTotal * innerMask
-              +  sacredGoldCol * sacredGoldAmt * 1.32
+      diskRgb = ((moltenCol * moltenTotal + riftEmber) * innerMask
+              +  gildedCol * gildedDustAmt * 1.28
               +  outerNebulaRgb) * gasGain;
-      diskAlpha = clamp(innerAlpha + outerAlpha + sacredGoldAmt * 0.24, 0.0, 0.95);
+      diskAlpha = clamp(innerAlpha + outerAlpha + gildedDustAmt * 0.10, 0.0, 0.94);
     }
 
-    // V6 small irregular drifting moonlight-prism halo patches in Zone B (r=4.65..11.45, 75%+ pure clear void!)
+    // V6 small irregular drifting lunar-opal halo patches in Zone B (ZERO green! 75%+ pure clear void!)
     vec3 haloRgb = vec3(0.0);
     float haloAlpha = 0.0;
     if (bandHalo > 0.001) {
@@ -747,16 +700,13 @@
       vec2 uvH2 = rot(dpos, -spinT * 0.09 + 2.10);
       float hField = 0.62 * fbm2(uvH1 * 0.26 + vec2(1.4, -0.7))
                    + 0.38 * fbm2(uvH2 * 0.36 + vec2(-2.1, 3.3));
-      float patchMask = smoothstep(0.58, 0.88, hField) * bandHalo * 0.32;
-      vec3 haloCol = v6ThinFilmPrism(phiN + rc * 0.09 - spinT * 0.03, 0.54, fireAmt * 0.82);
-      haloRgb = haloCol * patchMask * 0.66;
-      haloAlpha = patchMask * 0.10;
+      float patchMask = smoothstep(0.60, 0.89, hField) * bandHalo * 0.28;
+      vec3 haloCol = celestialOpal(phiN + rc * 0.09 - spinT * 0.03, 0.52, fireAmt * 0.78);
+      haloRgb = haloCol * patchMask * 0.58;
+      haloAlpha = patchMask * 0.09;
     }
 
-    // Pixel-resolved delicate outer stardust along the nebula skirt & Zone B
-    vec3 dustRgb = evalDriftingStardust(dpos, rc, spinT, dopplerBoost, frontFactor, q1Out) * (0.68 + 0.32 * gasGain);
-
-    return vec4(diskRgb + haloRgb + dustRgb, clamp(diskAlpha + haloAlpha + length(dustRgb) * 0.08, 0.0, 0.95));
+    return vec4(diskRgb + haloRgb, clamp(diskAlpha + haloAlpha, 0.0, 0.94));
   }
 
   vec4 evaluateOuterRing(vec2 dpos, float frontZ, float rc, float rOuter, float t, float prog, float fireAmt) {
@@ -1129,32 +1079,30 @@
 
       float s = dot(x, n);
 
-      // Edge-on volumetric 3D thickness (non-paper-thin front view!): asymmetric left approaching molten blade + outer twilight dust skirt!
-      if (edgeVolBlend > 0.02 && r > 1.30 && r < 10.60 && abs(s) < 0.62 && trans > 0.03) {
+      // Edge-on volumetric 3D thickness (ZERO 1px black crack! Seamless lush rounded 3D flame blade + twilight dust skirt!)
+      if (edgeVolBlend > 0.02 && r > 1.30 && r < 10.60 && abs(s) < 0.68 && trans > 0.03) {
         vec3 gasdirB = normalize(cross(n, x)) * sdir;
         float betaB = clamp(inversesqrt(max(2.0 * (r - 1.0), 0.22)), 0.0, 0.94);
         float dopB  = 1.0 / max(1.0 + betaB * dot(gasdirB, normalize(v)) * 0.72, 0.36);
-        float boostB = pow(max(dopB, 0.34), 1.55);
-        float leftWeightB = mix(0.42, 1.32, smoothstep(1.8, -3.2, x.x));
-        float blade = (exp(-sq(s / 0.11)) * 1.15 + exp(-sq(s / 0.27)) * 0.32)
-                    * exp(-sq((r - 2.65) / 2.25)) * leftWeightB * edgeVolBlend;
-        // Sacred champagne-gold kiss along the outer crest of the left approaching horizontal blade!
-        float leftGoldEdge = smoothstep(1.18, 1.85, boostB) * smoothstep(0.0, -3.2, x.x) * exp(-sq((r - 4.45) / 0.56)) * 0.68;
-        vec3 bladeCol = mix(vec3(0.95, 0.98, 1.06), vec3(1.00, 0.82, 0.38), clamp(leftGoldEdge, 0.0, 0.62));
+        float boostB = pow(max(dopB, 0.34), 1.52);
+        float leftWeightB = mix(0.46, 1.34, smoothstep(1.8, -3.2, x.x));
+        float turbB = fbm2(rot(vec2(x.x, dot(x, e2)), -uSpinPhase * 0.22) * 0.68 + vec2(1.7, -2.3));
+        float blade = (exp(-sq(s / 0.115)) * 1.12 + exp(-sq(s / 0.29)) * 0.38)
+                    * exp(-sq((r - 2.65) / 2.45)) * (0.68 + 0.54 * turbB) * leftWeightB * edgeVolBlend;
+        vec3 bladeCol = mix(vec3(0.84, 0.91, 1.06), vec3(1.00, 1.00, 1.06), smoothstep(0.25, 0.85, turbB));
         float stepB = dt * 0.44;
         emitc += trans * bladeCol * blade * boostB * stepB * uGasGain * fadeAlpha;
         // Volumetric semi-translucent smoky nebula dust thickness extending outward on the horizontal plane
-        float dustNoiseB = vnoise2(rot(vec2(x.x, dot(x, e2)), -uSpinPhase * 0.14) * 0.55 + vec2(1.7, -2.3));
-        float nebulaShelf = exp(-sq((s + 0.05) / 0.42)) * smoothstep(3.1, 4.7, r) * (1.0 - smoothstep(8.2, 10.4, r))
-                          * (0.30 + 0.76 * dustNoiseB) * edgeVolBlend;
-        vec3 shelfCol = mix(vec3(0.14, 0.20, 0.34), vec3(0.54, 0.64, 0.84), dustNoiseB);
-        emitc += trans * shelfCol * nebulaShelf * dt * 0.14 * uGasGain * fadeAlpha;
-        float absorbB = blade * stepB * 0.52 + nebulaShelf * dt * 0.12;
-        if (x.z > 0.0) frontOcc = clamp(frontOcc + absorbB * 1.15, 0.0, 0.96);
+        float nebulaShelf = exp(-sq(s / 0.42)) * smoothstep(3.1, 4.8, r) * (1.0 - smoothstep(8.2, 10.4, r))
+                          * (0.30 + 0.72 * turbB) * edgeVolBlend;
+        vec3 shelfCol = mix(vec3(0.14, 0.20, 0.34), vec3(0.56, 0.65, 0.86), turbB);
+        emitc += trans * shelfCol * nebulaShelf * dt * 0.15 * uGasGain * fadeAlpha;
+        float absorbB = blade * stepB * 0.46 + nebulaShelf * dt * 0.10;
+        if (x.z > 0.0) frontOcc = clamp(frontOcc + absorbB * 1.08, 0.0, 0.96);
         trans *= exp(-absorbB);
       }
 
-      // Exact equatorial plane crossing: V12-3b boiling molten silver-white plasma + sacred gold arc + dark-veined outer nebula dust
+      // Exact equatorial plane crossing: V12-4 roaring silver-white flames + gilded dust mist + dark-veined outer nebula
       if (s * sPrev < 0.0 && trans > 0.03) {
         float tc = sPrev / (sPrev - s);
         vec3 xc = mix(xPrev, x, tc);
@@ -1164,23 +1112,21 @@
           vec2 dposA = vec2(xc.x, dot(xc, e2));
           vec3 gasdirA = normalize(cross(n, xc)) * sdir;
           float betaA = clamp(inversesqrt(max(2.0 * (rc - 1.0), 0.22)), 0.0, 0.94);
-          // True relativistic Doppler beaming WITHOUT front-center redshift dimming -> camera-facing left molten surge blazes!
+          // True relativistic Doppler beaming WITHOUT front-center redshift dimming -> camera-facing left molten flames blaze!
           float dopA = 1.0 / max(1.0 + betaA * dot(gasdirA, normalize(v)) * 0.74, 0.36);
-          float boostA = pow(max(dopA, 0.34), 1.52);
+          float boostA = pow(max(dopA, 0.34), 1.50);
           float isFarArch = (xc.z < 0.0) ? 1.0 : 0.0;
           float frontFactor = smoothstep(-0.38, 0.72, xc.z / max(rc, 1.0));
           vec4 rayLayer = evaluateBhpf1Plane(dposA, rc, rin, uSpinPhase, uFire, uGasGain, boostA, isFarArch, frontFactor);
 
-          // Physically demagnify secondary underside/higher-order photon-ring crossings (hitCount >= 2):
-          // eliminates the loud white sticker hoop hanging underneath the black hole, turning it into a delicate
-          // deeply-layered translucent underside echo tucked cleanly BEHIND the foreground nebula (Fig 3 & Fig 4)!
+          // Physically demagnify secondary underside/higher-order photon-ring crossings (diskHits >= 2)
           float orderAtten = (diskHits == 1) ? 1.0 : ((diskHits == 2) ? 0.38 : 0.14);
-          float wingKeep = smoothstep(3.4, 6.2, rc);
-          float fgGuard = (xc.z > 0.0 && edgeVolBlend > 0.02) ? mix(1.0 - edgeVolBlend * 0.62, 1.0 - edgeVolBlend * 0.20, wingKeep) : 1.0;
+          // At 0 deg edge-on, smoothly yield BOTH foreground plane emission AND opacity to the continuous 3D volumetric slab -> ZERO 1px black crack (Fig 8)!
+          float fgPlaneYield = (xc.z > 0.0) ? (1.0 - edgeVolBlend * 0.96) : 1.0;
 
-          emitc += trans * rayLayer.rgb * fgGuard * orderAtten * fadeAlpha;
+          emitc += trans * rayLayer.rgb * fgPlaneYield * orderAtten * fadeAlpha;
           float occStrength = (xc.z > 0.0) ? mix(0.84, 0.96, smoothstep(5.5, 2.2, rc)) : 0.55;
-          float hitOcc = clamp(rayLayer.a * fgGuard * occStrength, 0.0, 0.94);
+          float hitOcc = clamp(rayLayer.a * fgPlaneYield * occStrength, 0.0, 0.94);
           if (xc.z > 0.0) frontOcc = clamp(frontOcc + (1.0 - frontOcc) * hitOcc, 0.0, 0.96);
           trans *= 1.0 - hitOcc;
         }
@@ -1235,37 +1181,49 @@
       float leftBoost = mix(1.48, 0.38, smoothstep(-B_CRIT * 1.4, B_CRIT * 1.4, pr.x));
       emitc += vec3(0.94, 0.97, 1.05) * meniscus * leftBoost * 0.30 * uGasGain * fadeAlpha;
 
-      // Subtle left approaching molten nexus focal gleam with faint sacred gold kiss
+      // Subtle left approaching molten nexus focal gleam (pure silver-white + whisper ice-cyan, ZERO muddy gold bar)
       vec2 nexPos = vec2(-B_CRIT * 0.94, 0.0);
       vec2 dNex = prRay - nexPos;
-      float focalFlare = (exp(-sq(dNex.x / 0.52) - sq(dNex.y / 0.20)) * 0.52
-                       +  exp(-sq(dNex.x / 1.85) - sq(dNex.y / 0.08)) * 0.28) * edgeVolBlend;
-      emitc += mix(vec3(0.98, 0.99, 1.06), vec3(1.00, 0.84, 0.42), 0.22) * focalFlare * uGasGain * fadeAlpha;
+      float focalFlare = (exp(-sq(dNex.x / 0.52) - sq(dNex.y / 0.20)) * 0.50
+                       +  exp(-sq(dNex.x / 1.85) - sq(dNex.y / 0.08)) * 0.26) * edgeVolBlend;
+      emitc += vec3(0.96, 0.99, 1.06) * focalFlare * uGasGain * fadeAlpha;
     }
 
     // ----------------------------------------------------------------
-    // Layer 1: Deep Abyssal Kerr D-Shape Sphere + Whisper 3D Spin + Image-3 Left Crescent-Moon Halo (月相感)!
-    //   - Uses prRay so the D-shaped shadow, off-center inner silver hairline, and left crescent-moon halo align 100%!
-    //   - Properly occluded behind foreground disk (1.0 - frontOcc) so the thin silver hairline NEVER draws over the front plasma!
+    // Layer 1: Kerr Moon-Phase Silhouette (Fig 3 & Fig 5!) + Broad Soft Left Moon Halo (Fig 4!):
+    //   1. Inside the dark shadow cavity: offset razor-sharp silver-white Kerr inner arc (center +0.24, r=0.76)
+    //      carving an unmistakable pure-black moon-phase crescent sliver on the left, with delicate luminous
+    //      teardrop foot anchoring smoothly into the foreground disk at lower-left!
+    //   2. Outside the shadow edge: broad, atmospheric left silver-white + celestial-opal moon-phase halo
+    //      (ZERO green!) while staying cleanly occluded behind the foreground accretion disk via ringVis!
     // ----------------------------------------------------------------
     float rNormS = bImp / B_CRIT;
-    if (rNormS < 1.65) {
+    if (rNormS < 2.05) {
       vec2 sp = prRay / B_CRIT;
       float r2s = dot(sp, sp);
       float zS = sqrt(max(1.0 - min(r2s, 1.0), 0.0));
       vec3 N = normalize(vec3(sp.x, sp.y, zS));
       float rAng = atan(prRay.y, prRay.x);
 
-      // Left / upper-left approaching crescent-moon phase (Fig 3: lush radiant crescent on 8-11 o'clock, whisper hairline on right!)
-      float moonAng = 2.66;
+      // Broad left approaching crescent-moon phase (peaking along 8-11 o'clock!)
+      float moonAng = 2.74;
       float moonPhase = 0.5 + 0.5 * cos(rAng - moonAng);
-      float mCrest = pow(max(moonPhase, 1e-4), 2.55);
-      float mBroad = pow(max(moonPhase, 1e-4), 1.35);
+      float mCrest = pow(max(moonPhase, 1e-4), 1.95);
+      float mBroad = pow(max(moonPhase, 1e-4), 1.15);
 
-      // Smooth visibility behind foreground accretion disk: foreground plasma & smoky nebula cleanly occlude the lower sphere/ring!
-      float ringVis = clamp(1.0 - frontOcc * 0.95, 0.03, 1.0);
+      // Foreground disk cleanly occludes lower shadow, inner Kerr white arc, and photon ring!
+      float ringVis = clamp(1.0 - frontOcc * 0.95, 0.02, 1.0);
 
-      // Deep abyssal sphere core with whisper-subtle 3D spinning sphere sheen
+      // Offset Kerr inner horizon circle inside dark cavity (Fig 3 & Fig 5 exact crescent geometry!):
+      // touches right shadow rim at x=+1.00, leaves crisp ~24%-width black moon-crescent cavity on left (x=-1.00..-0.52)!
+      vec2 cKerr = vec2(0.24, 0.0);
+      float rKerr = 0.76;
+      vec2 dKerr = sp - cKerr;
+      float lenKerr = length(dKerr);
+      float dInnerArc = abs(lenKerr - rKerr);
+      float inBlackCrescent = smoothstep(rKerr - 0.02, rKerr + 0.05, lenKerr);
+
+      // Deep abyssal sphere core (purest velvet black inside the left black crescent so the Kerr inner arc pops!)
       if (r2s < 1.0) {
         vec3 Ltop = normalize(vec3(sin(uSpinPhase * 0.48) * 0.56,  0.84, 0.38));
         vec3 Lbot = normalize(vec3(-sin(uSpinPhase * 0.48 + 0.65) * 0.56, -0.82, 0.38));
@@ -1275,42 +1233,58 @@
         float latAxis = N.y * cos(uElev * 0.35) + N.z * sin(uElev * 0.35);
         float upperDomeArc  = exp(-sq((latAxis - 0.58) / 0.27)) * (0.44 + 0.56 * ndlTop);
         float lowerBellyArc = exp(-sq((latAxis + 0.52) / 0.28)) * (0.44 + 0.56 * ndlBot);
-        float wrapAng = atan(N.z, N.x) - uSpinPhase * 0.55;
-        float wrapBand = exp(-sq((N.y + 0.14 * sin(wrapAng)) / 0.16)) * (0.5 + 0.5 * cos(wrapAng)) * fresnel * 0.06;
 
-        float orbDepth = smoothstep(0.0, 1.0, r2s);
-        vec3 abyssCore = vec3(0.004, 0.005, 0.011);
-        vec3 lowerPearl = mix(vec3(0.68, 0.44, 0.56), pvPrism(0.08 + N.x * 0.22 - uSpinPhase * 0.06, 0.42, uFire), 0.60);
-        vec3 upperSilverDome = pvPrism(0.55 + N.x * 0.18 - uSpinPhase * 0.05, 0.72, uFire);
-        vec3 crescentKiss = vec3(0.90, 0.96, 1.06) * pow(max(1.0 - N.z, 1e-4), 4.2) * mCrest * 0.24;
-        vec3 sphereShell = abyssCore * (1.0 - orbDepth * 0.25)
-                         + lowerPearl      * (lowerBellyArc * 0.12 + fresnel * ndlBot * 0.10)
-                         + upperSilverDome * (upperDomeArc  * 0.14 + fresnel * ndlTop * 0.12)
-                         + pvPrism(0.32 - uSpinPhase * 0.04, 0.62, uFire * 0.9) * wrapBand
-                         + crescentKiss;
+        float innerOrbOnly = 1.0 - inBlackCrescent * 0.85;
+        vec3 abyssCore = vec3(0.003, 0.004, 0.009);
+        vec3 lowerPearl = celestialOpal(0.76 + N.x * 0.16 - uSpinPhase * 0.05, 0.34, uFire);
+        vec3 upperSilverDome = celestialOpal(0.10 + N.x * 0.16 - uSpinPhase * 0.04, 0.66, uFire);
+        vec3 sphereShell = abyssCore
+                         + (lowerPearl      * (lowerBellyArc * 0.09 + fresnel * ndlBot * 0.08)
+                         +  upperSilverDome * (upperDomeArc  * 0.11 + fresnel * ndlTop * 0.09)) * innerOrbOnly;
         emitc += trans * sphereShell * fadeAlpha;
+
+        // Fig 3 & Fig 5 RAZOR-CRISP KERR INNER WHITE ARC (一条白色的弧形):
+        // Ultra-sharp silver-white arc arching across the exposed dark cavity, flaring subtly into a delicate
+        // luminous teardrop foot right where the left leg dives behind the foreground plasma belt!
+        // At 0 deg edge-on both upper & lower arches show cleanly (Fig 5); at oblique angles the half tucked behind
+        // the foreground disk terminates smoothly at the plasma belt instead of looping as a floating circle (Fig 3)!
+        float leftLeg = smoothstep(0.35, -0.52, sp.x);
+        float sElev = sin(uElev);
+        float yDiskClip = -sElev * 0.96;
+        float exposedHalf = (sElev >= 0.0)
+                          ? smoothstep(yDiskClip - 0.14, yDiskClip + 0.06, sp.y)
+                          : smoothstep(yDiskClip + 0.14, yDiskClip - 0.06, sp.y);
+        float arcVis = mix(exposedHalf, 1.0, edgeVolBlend);
+        float yFoot = clamp(yDiskClip + (sElev >= 0.0 ? 0.04 : -0.04), -0.58, 0.58);
+        float xFoot = 0.24 - sqrt(max(0.76 * 0.76 - yFoot * yFoot, 0.04));
+        float footNear = exp(-sq((sp.y - yFoot) / 0.16)) * smoothstep(xFoot + 0.26, xFoot - 0.04, sp.x);
+        float wArcCore = mix(0.009, 0.017, leftLeg) + footNear * 0.022;
+        float arcLine  = exp(-sq(dInnerArc / wArcCore)) * mix(0.56, 1.42, leftLeg)
+                       + exp(-sq(dInnerArc / (wArcCore * 3.0))) * mix(0.10, 0.36, leftLeg);
+        float footGlow = exp(-sq(length(sp - vec2(xFoot, yFoot)) / 0.082)) * 1.05 * (1.0 - edgeVolBlend * 0.45);
+        float insideMask = smoothstep(1.00, 0.94, r2s);
+        vec3 kerrArcCol = mix(vec3(0.86, 0.93, 1.06), vec3(1.00, 1.00, 1.08), clamp(leftLeg + footNear, 0.0, 1.0));
+        emitc += trans * ringVis * arcVis * kerrArcCol * (arcLine + footGlow) * insideMask * fadeAlpha;
       }
 
       float ringDist = bImp - B_CRIT;
-      float outerLip = smoothstep(-0.08, 0.03, ringDist);
-      float liveShimmer = 0.88 + 0.12 * cos(2.0 * rAng - uSpinPhase * 0.78);
+      float outerLip = smoothstep(-0.06, 0.03, ringDist);
+      float liveShimmer = 0.90 + 0.10 * cos(2.0 * rAng - uSpinPhase * 0.78);
 
-      // 1) Razor-thin off-center inner silver-white photon hairline (Fig 3: crisp whisper edge on right, incandescent on left,
-      //    and cleanly tucked BEHIND the foreground accretion disk via ringVis!)
-      float innerHairline = exp(-sq(ringDist / 0.026)) * mix(0.16, 1.38, mBroad);
+      // 1) Crisp silver-white outer photon rim framing the black moon crescent (Fig 3!)
+      float outerRim = exp(-sq(ringDist / 0.028)) * mix(0.18, 1.18, mBroad);
 
-      // 2) Lush radiant left-side CRESCENT-MOON HALO (Fig 3月相光晕!) + soft silver-opal atmospheric moonlight bloom
-      //    Quiet receding right limb stays razor-clean (zero fat symmetrical donut collar!)
-      float wMoon = mix(0.030, 0.22, mCrest);
-      float crescentGlow  = exp(-sq((ringDist - 0.050 * mCrest) / wMoon)) * (0.015 + 1.36 * mCrest) * liveShimmer;
-      float crescentBloom = exp(-sq((ringDist - 0.24) / 0.42)) * (0.012 + 0.56 * mCrest);
+      // 2) Broad, dreamy left-side MOON-PHASE HALO (fixing Fig 4's narrow halo — wide smooth silver-opal atmospheric bloom!)
+      float wMoon = mix(0.036, 0.34, mCrest);
+      float crescentGlow  = exp(-sq((ringDist - 0.10 * mCrest) / wMoon)) * (0.015 + 0.82 * mCrest) * liveShimmer;
+      float crescentBloom = exp(-sq((ringDist - 0.42) / 0.78)) * (0.010 + 0.46 * mCrest);
 
-      float prismPhase = clamp((ringDist + 0.04) * 1.9, 0.0, 1.0) * 0.68 + 0.16 * sin(rAng - uTime * 0.28) - uTime * 0.05;
-      vec3 hairCol  = mix(vec3(0.84, 0.90, 1.00), vec3(1.00, 1.00, 1.06), mBroad);
-      vec3 moonCol  = mix(vec3(0.95, 0.98, 1.06), pvPrism(prismPhase, 0.68, uFire * 1.05), 0.36);
-      vec3 bloomCol = pvPrism(prismPhase + 0.24, 0.30, uFire * 1.15);
+      float opalPhase = clamp((ringDist + 0.04) * 1.4, 0.0, 1.0) * 0.55 + 0.14 * sin(rAng - uTime * 0.24) - uTime * 0.04;
+      vec3 rimCol   = mix(vec3(0.84, 0.90, 1.02), vec3(1.00, 1.00, 1.06), mBroad);
+      vec3 moonCol  = mix(vec3(0.95, 0.98, 1.06), celestialOpal(opalPhase, 0.62, uFire * 0.95), 0.38);
+      vec3 bloomCol = celestialOpal(opalPhase + 0.22, 0.28, uFire * 1.05);
 
-      emitc += trans * ringVis * (hairCol * innerHairline + moonCol * crescentGlow + bloomCol * crescentBloom) * outerLip * fadeAlpha;
+      emitc += trans * ringVis * (rimCol * outerRim + moonCol * crescentGlow + bloomCol * crescentBloom) * outerLip * fadeAlpha;
     }
 
     // Zone B: Living short draw-on / dissolve-off orbital starlight whisper (harmonized with disk light field!)
