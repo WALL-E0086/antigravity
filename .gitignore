@@ -1,13 +1,21 @@
 # Secrets & local junk
 .env
 .env.*
+*.pem
+*.key
 *.sqlite3
 *.db
 .DS_Store
 Thumbs.db
 node_modules/
 .venv/
+venv/
+__pycache__/
+*.pyc
 
-# Large local media references (kept on disk, excluded from git bloat)
+# Large local media & raw visual references (kept on disk, excluded from git bloat)
 *.mp4
 *.gif
+BH-PF1.jpg
+nikke*
+wifu/
