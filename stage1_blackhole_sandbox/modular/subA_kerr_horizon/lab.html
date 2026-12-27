@@ -3,39 +3,145 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>子项目 A 实验室 · 真 3D 克尔事件视界与时空透镜核</title>
+  <title>子项目 A 实验室 · 真 3D 克尔事件视界与时空透镜核（K1-Mino）</title>
   <style>
     * { box-sizing:border-box; margin:0; padding:0; }
-    html, body { width:100%; height:100%; overflow:hidden; background:#04060B; color:#eef3ff; font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif; user-select:none; }
-    #stage { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; transition:background-color 0.2s; }
+    html, body {
+      width:100%; height:100%; overflow:hidden;
+      background:#04060B; color:#eef3ff;
+      font:12px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;
+      user-select:none;
+    }
+    #stage {
+      position:fixed; inset:0;
+      display:flex; align-items:center; justify-content:center;
+      transition:background-color 0.2s ease;
+    }
     canvas { width:100%; height:100%; display:block; cursor:grab; }
-    #stage.pet-mode canvas { width:200px; height:200px; border-radius:16px; box-shadow:0 0 0 1px rgba(255,255,255,0.22), 0 16px 40px rgba(0,0,0,0.45); }
-    .hud { position:fixed; top:14px; left:14px; background:rgba(8,12,24,0.76); border:1px solid rgba(200,220,255,0.18); border-radius:12px; padding:10px 14px; backdrop-filter:blur(8px); max-width:440px; }
-    .hud h1 { font-size:13px; font-weight:600; color:#cfe6ff; margin-bottom:4px; }
-    .hud .meta { font-size:12px; color:#9fb0d4; }
-    .bar { position:fixed; bottom:14px; left:50%; transform:translateX(-50%); display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:8px; background:rgba(8,12,24,0.82); border:1px solid rgba(200,220,255,0.18); border-radius:14px; padding:8px 12px; backdrop-filter:blur(8px); max-width:96vw; }
-    .btn { background:rgba(255,255,255,0.06); color:#eef3ff; border:1px solid rgba(200,220,255,0.2); border-radius:8px; padding:4px 9px; font-size:12px; cursor:pointer; text-decoration:none; }
-    .btn.active, .btn:hover { background:rgba(140,185,255,0.24); border-color:rgba(190,220,255,0.45); }
-    label { display:inline-flex; align-items:center; gap:6px; font-size:12px; color:#c8d6f5; }
-    input[type=range] { width:96px; accent-color:#9bc8ff; }
-    #err { position:fixed; top:14px; right:14px; background:#3a0e18; border:1px solid #ff6b8b; color:#ffd7e0; padding:10px 14px; border-radius:10px; display:none; max-width:420px; font-family:monospace; font-size:11px; white-space:pre-wrap; }
+    canvas:active { cursor:grabbing; }
+    /* Aesthetic Gate 7: zero fuzzy black box-shadow; only clean 1px hairline frame */
+    #stage.pet-mode canvas {
+      width:200px; height:200px;
+      border-radius:14px;
+      box-shadow:0 0 0 1px rgba(120,145,185,0.35);
+    }
+
+    .hud {
+      position:fixed; top:12px; left:12px;
+      background:rgba(7,11,22,0.72);
+      border:1px solid rgba(180,208,255,0.16);
+      border-radius:10px; padding:8px 12px;
+      backdrop-filter:blur(8px);
+      pointer-events:none;
+    }
+    .hud h1 { font-size:12px; font-weight:600; color:#d4e7ff; letter-spacing:0.02em; }
+    .hud .meta { font-size:11px; color:#9bb0d4; margin-top:2px; font-variant-numeric:tabular-nums; }
+
+    .bar {
+      position:fixed; bottom:12px; left:50%; transform:translateX(-50%);
+      display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:5px;
+      background:rgba(7,11,22,0.80);
+      border:1px solid rgba(180,208,255,0.16);
+      border-radius:12px; padding:5px 9px;
+      backdrop-filter:blur(10px);
+      width:max-content; max-width:96vw;
+    }
+    .grp { display:inline-flex; align-items:center; gap:4px; }
+    .sep { width:1px; height:16px; background:rgba(180,208,255,0.18); margin:0 2px; }
+    .btn {
+      background:rgba(255,255,255,0.05); color:#dde8ff;
+      border:1px solid rgba(185,212,255,0.18);
+      border-radius:7px; padding:3px 7px; font-size:11px;
+      cursor:pointer; text-decoration:none; line-height:1.35;
+      transition:background 0.15s, border-color 0.15s;
+    }
+    .btn:hover { background:rgba(140,185,255,0.18); border-color:rgba(195,222,255,0.38); }
+    .btn.active { background:rgba(140,185,255,0.28); border-color:rgba(205,230,255,0.55); color:#ffffff; }
+    .chip {
+      background:transparent; color:#9bb2d8;
+      border:1px solid rgba(185,212,255,0.16);
+      border-radius:5px; padding:1px 5px; font-size:10px; cursor:pointer;
+      font-variant-numeric:tabular-nums;
+    }
+    .chip:hover, .chip.active { color:#eef5ff; background:rgba(140,185,255,0.22); border-color:rgba(205,230,255,0.45); }
+    label.spin { display:inline-flex; align-items:center; gap:5px; font-size:11px; color:#c8d8f6; font-variant-numeric:tabular-nums; }
+    input[type=range] { width:78px; accent-color:#a2cbff; height:14px; }
+
+    #verifyPanel {
+      position:fixed; top:12px; right:12px;
+      width:370px; max-width:calc(100vw - 24px);
+      background:rgba(7,11,22,0.88);
+      border:1px solid rgba(185,212,255,0.22);
+      border-radius:11px; padding:10px 12px;
+      backdrop-filter:blur(10px);
+      display:none; font-size:11px; color:#d8e6ff;
+    }
+    #verifyPanel header { display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; }
+    #verifyPanel h2 { font-size:12px; font-weight:600; color:#d4e7ff; }
+    #verifyBody { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:11px; line-height:1.5; white-space:pre-wrap; color:#c2d4f4; max-height:60vh; overflow:auto; }
+    .pass { color:#a8dcff; font-weight:600; }
+    .fail { color:#ff96ad; font-weight:600; }
+
+    #err {
+      position:fixed; top:12px; right:12px;
+      background:#340d18; border:1px solid #ff6b8b; color:#ffd7e0;
+      padding:10px 14px; border-radius:10px; display:none; max-width:420px;
+      font-family:monospace; font-size:11px; white-space:pre-wrap;
+    }
   </style>
 </head>
 <body>
   <div id="stage"><canvas id="gl"></canvas></div>
+
   <div class="hud">
-    <h1>子项目 A · 克尔事件视界与时空透镜核（骨架就绪）</h1>
-    <div class="meta" id="meta">加载中…</div>
+    <h1>子项目 A · 克尔事件视界与时空透镜核（K1-Mino）</h1>
+    <div class="meta" id="meta">初始化中…</div>
   </div>
+
+  <div id="verifyPanel">
+    <header>
+      <h2>5 项物理量化自检（GPU 实拍读回）</h2>
+      <div class="grp">
+        <button class="chip" id="btnRerun">重测</button>
+        <button class="chip" id="btnCloseVerify">关闭</button>
+      </div>
+    </header>
+    <div id="verifyBody">等待运行…</div>
+  </div>
+
   <div id="err"></div>
 
   <div class="bar">
     <a class="btn" href="../index.html">← 总控台</a>
-    <label>自旋 a <input id="slSpin" type="range" min="0" max="0.998" step="0.002" value="0.985" /><span id="valSpin">0.985</span></label>
-    <button class="btn active" id="btnGrid">棋盘格透镜</button>
-    <button class="btn" id="btnPet">200px 桌宠框</button>
-    <span id="bgBtns"></span>
-    <span id="angBtns"></span>
+    <span class="sep"></span>
+
+    <div class="grp">
+      <label class="spin">a <input id="slSpin" type="range" min="0" max="0.998" step="0.001" value="0.985" /><span id="valSpin">0.985</span></label>
+      <button class="chip" data-spin="0">0</button>
+      <button class="chip active" data-spin="0.985">.985</button>
+      <button class="chip" data-spin="0.998">.998</button>
+    </div>
+    <span class="sep"></span>
+
+    <div class="grp" id="modeBtns">
+      <button class="btn active" data-mode="0">棋盘格</button>
+      <button class="btn" data-mode="1">点星</button>
+      <button class="btn" data-mode="2">纯净视界</button>
+    </div>
+    <span class="sep"></span>
+
+    <div class="grp" id="bgBtns"></div>
+    <span class="sep"></span>
+
+    <div class="grp" id="angBtns"></div>
+    <span class="sep"></span>
+
+    <div class="grp">
+      <button class="btn" id="btnRoll">翻滚 -14°</button>
+      <button class="btn" id="btnRuler">标尺</button>
+      <button class="btn" id="btnPet">200px</button>
+      <button class="btn" id="btnVerify">物理自检</button>
+    </div>
   </div>
 
   <script type="module">
@@ -48,56 +154,283 @@
     precision highp float;
     in vec2 vUv;
     out vec4 fragColor;
+
     uniform vec2  uRes;
     uniform float uElev;
     uniform float uRoll;
     uniform float uSpin;
-    uniform float uGridMode;
+    uniform int   uViewMode;  // 0=checkerboard, 1=point-stars, 2=pure-horizon
+    uniform float uRuler;
+    uniform float uLightBg;
+    uniform int   uProbeMode; // 0=normal, 1=GPU quantitative probe (R=cap, G=excessBend, B=steps/96, A=nanFlag), 2=exitDir
+    uniform vec2  uEdgeTheory; // (xL_theory, xR_theory) in M for optional ruler
+    uniform float uViewHalfM;  // default 28.0M; zoomed to 10.0M during shadow-edge GPU readback
+
     ${GLSL_COMMON}
     ${KERR_METRIC_GLSL}
 
-    void main() {
+    vec2 uvToScreenM(vec2 uv) {
       float aspect = uRes.x / max(uRes.y, 1.0);
-      vec2 ndc = (vUv - 0.5) * vec2(aspect, 1.0) * 2.0;
+      vec2 ndc = (uv - 0.5) * vec2(aspect, 1.0) * 2.0;
       float c = cos(uRoll), s = sin(uRoll);
       vec2 pRot = vec2(c * ndc.x - s * ndc.y, s * ndc.x + c * ndc.y);
-      vec2 screenM = pRot * 28.0;
+      return pRot * uViewHalfM;
+    }
 
-      RayResult res = traceKerrRay(screenM, uElev, uSpin);
+    // Continuous excess deflection angle above flat straight-line sweep
+    float computeExcessBend(vec2 screenM, float totalSweep) {
+      float b = length(screenM);
+      float straightSweep = PI
+        - asin(clamp(b / KERR_R_CAM, 0.0, 0.999))
+        - asin(clamp(b / KERR_R_ESC, 0.0, 0.999));
+      return max(totalSweep - straightSweep, 0.0);
+    }
+
+    // Seam-free analytically box-filtered checkerboard on celestial sphere (ZERO +/-PI seam, ZERO moire)
+    vec3 evalCheckerSky(vec3 d, float excessBend) {
+      float lon = atan(d.x, -d.z) / PI;                 // [-1, 1]
+      float lat = asin(clamp(d.y, -1.0, 1.0)) / (0.5 * PI); // [-1, 1]
+
+      // 24 longitudinal cells, 12 latitudinal cells
+      float u = lon * 12.0;
+      float v = lat * 6.0;
+
+      // Seam-free wrapped pixel footprint via min(fwidth(u), fwidth(fract(u+0.5)))
+      float fwU = min(fwidth(u), fwidth(fract(u + 0.5)));
+      float fwV = fwidth(v);
+      vec2 fw = max(vec2(fwU, fwV), vec2(1e-4));
+
+      // Analytic box-filtered checker integral (converges smoothly to 0.5 at high compression)
+      vec2 p = vec2(u, v);
+      vec2 w = max(fw, vec2(1e-3));
+      vec2 i = (abs(fract((p - 0.5 * w) * 0.5) - 0.5) - abs(fract((p + 0.5 * w) * 0.5) - 0.5)) / (0.5 * w);
+      float checker = 0.5 - 0.5 * i.x * i.y;
+
+      // Cool deep-space dual tone (#060A14 / #0E172B), zero gold/green
+      vec3 cDark  = vec3(0.024, 0.039, 0.078);
+      vec3 cLight = vec3(0.055, 0.090, 0.169);
+      vec3 baseCol = mix(cDark, cLight, checker);
+
+      // Anti-aliased crisp ~1.2px screen-space silver-blue meridian & parallel hairlines
+      vec2 gDist = abs(fract(p + 0.5) - 0.5);
+      vec2 lineW = max(fw * 1.10, vec2(0.0018));
+      vec2 lineMask = (1.0 - smoothstep(lineW * 0.45, lineW * 1.45, gDist)) / max(vec2(1.0), fw * 2.4);
+      float grid = max(lineMask.x, lineMask.y);
+      baseCol += vec3(0.26, 0.40, 0.64) * grid * 0.58;
+
+      // Subtle crisp ice-silver celestial equator (lat=0) & prime meridian (lon=0) hairlines
+      float eqDist = abs(v);
+      float eqLine = (1.0 - smoothstep(lineW.y * 0.55, lineW.y * 1.65, eqDist)) / max(1.0, fw.y * 2.2);
+      float pmDist = abs(u);
+      float pmLine = (1.0 - smoothstep(lineW.x * 0.55, lineW.x * 1.65, pmDist)) / max(1.0, fw.x * 2.2);
+      baseCol += vec3(0.56, 0.74, 0.96) * max(eqLine, pmLine) * 0.44;
+
+      // Tight continuous geodesic photon-ring micro-glow strictly hugging critical curve (< 0.9M)
+      float ring = pow(smoothstep(2.35, 5.65, excessBend), 1.35);
+      baseCol = mix(baseCol, vec3(0.95, 0.98, 1.00), ring * 0.72);
+      return baseCol;
+    }
+
+    // Pole-seam-free sparse analytic point-star field via cube-face 3x3 neighborhood + footprint flux conservation
+    vec3 evalPointStars(vec3 d, float excessBend) {
+      vec3 ad = abs(d);
+      int face;
+      vec2 uv;
+      if (ad.x >= ad.y && ad.x >= ad.z) {
+        face = (d.x >= 0.0) ? 0 : 1;
+        uv = vec2((d.x >= 0.0 ? -d.z : d.z), d.y) / max(ad.x, 1e-6);
+      } else if (ad.y >= ad.x && ad.y >= ad.z) {
+        face = (d.y >= 0.0) ? 2 : 3;
+        uv = vec2(d.x, (d.y >= 0.0 ? -d.z : d.z)) / max(ad.y, 1e-6);
+      } else {
+        face = (d.z >= 0.0) ? 4 : 5;
+        uv = vec2((d.z >= 0.0 ? d.x : -d.x), d.y) / max(ad.z, 1e-6);
+      }
+
+      // Pixel angular footprint on unit sphere
+      float pxFoot = max(length(dFdx(d)), length(dFdy(d)));
+      float gridN = 22.0;
+      vec2 gp = (uv * 0.5 + 0.5) * gridN;
+      vec2 cell = floor(gp);
+
+      vec3 col = vec3(0.016, 0.024, 0.043); // #04060B deep void
+
+      for (int ox = -1; ox <= 1; ox++) {
+        for (int oy = -1; oy <= 1; oy++) {
+          vec2 cId = cell + vec2(float(ox), float(oy));
+          if (cId.x < 0.0 || cId.x >= gridN || cId.y < 0.0 || cId.y >= gridN) continue;
+          vec3 seed = vec3(cId, float(face) * 19.37 + 7.13);
+          float occ = hash31(seed);
+          if (occ > 0.26) continue; // Crisp sparse starfield (~30 stars in camera FOV)
+
+          vec2 jitter = vec2(hash31(seed + 13.7), hash31(seed + 41.3)) * 0.72 + 0.14;
+          vec2 starUv = ((cId + jitter) / gridN) * 2.0 - 1.0;
+
+          vec3 sDir;
+          if (face == 0)      sDir = vec3( 1.0,  starUv.y, -starUv.x);
+          else if (face == 1) sDir = vec3(-1.0,  starUv.y,  starUv.x);
+          else if (face == 2) sDir = vec3( starUv.x,  1.0, -starUv.y);
+          else if (face == 3) sDir = vec3( starUv.x, -1.0,  starUv.y);
+          else if (face == 4) sDir = vec3( starUv.x,  starUv.y,  1.0);
+          else                sDir = vec3(-starUv.x,  starUv.y, -1.0);
+          sDir = normalize(sDir);
+
+          float ang = length(d - sDir);
+          float mag = mix(0.0008, 0.0021, pow(hash31(seed + 73.1), 2.4));
+          float sigma = max(mag, pxFoot * 0.76);
+          float flux = clamp(sq(mag / sigma), 0.16, 1.0);
+          float lum = exp(-0.5 * sq(ang / sigma)) * flux * mix(0.75, 1.55, hash31(seed + 91.9));
+
+          // Strictly cool celestial palette (ice-white, glacial cyan, sapphire, pale amethyst; ZERO gold/green)
+          float tintPhase = hash31(seed + 117.3);
+          vec3 starCol = celestialOpal(tintPhase, 0.78, 0.24);
+          col += starCol * lum;
+        }
+      }
+
+      // Delicate pure-silver geodesic critical-curve whisper
+      float ring = pow(smoothstep(2.35, 5.65, excessBend), 1.35);
+      col += vec3(0.95, 0.98, 1.00) * ring * 0.56;
+      return acesFilm(col * 1.05);
+    }
+
+    // Pure Horizon Mode: Premultiplied Alpha (Alpha=1.0 abyssal core, pure silver-white micro-glow, Alpha=0 outside)
+    vec4 evalPureHorizon(RayResult res, vec2 screenM) {
       if (res.captured) {
-        // Tier 0: Abyssal core, strict Alpha = 1.0 (Premultiplied Alpha)
-        fragColor = vec4(0.008, 0.012, 0.024, 1.0);
+        return vec4(0.008, 0.012, 0.024, 1.0); // Tier 0 #020306, strict Alpha = 1.0
+      }
+      float excessBend = computeExcessBend(screenM, res.totalSweep);
+      // Tight geodesic micro-glow decaying smoothly to Alpha = 0 well within < 0.9M outside critical curve
+      float glow = pow(smoothstep(2.35, 5.65, excessBend), 1.35);
+      float alpha = clamp(glow * 0.76, 0.0, 0.80);
+      // Pure high-luminance silver-white unpremultiplied base (prevents gray-dirty halo on #DCE2EC light bg!)
+      vec3 baseSilver = vec3(0.96, 0.98, 1.00);
+      return vec4(baseSilver * alpha, alpha);
+    }
+
+    vec4 shadeRay(RayResult res, vec2 screenM, bool useDerivs) {
+      if (uViewMode == 2) {
+        return evalPureHorizon(res, screenM);
+      }
+      if (res.captured) {
+        return vec4(0.008, 0.012, 0.024, 1.0);
+      }
+      float excessBend = computeExcessBend(screenM, res.totalSweep);
+      if (uViewMode == 0) {
+        vec3 col = useDerivs
+          ? evalCheckerSky(res.exitDir, excessBend)
+          : mix(vec3(0.039, 0.065, 0.123), vec3(0.95, 0.98, 1.00), pow(smoothstep(2.35, 5.65, excessBend), 1.35) * 0.72);
+        return vec4(col, 1.0);
+      } else {
+        vec3 col = useDerivs
+          ? evalPointStars(res.exitDir, excessBend)
+          : vec3(0.016, 0.024, 0.043) + vec3(0.95, 0.98, 1.00) * pow(smoothstep(2.35, 5.65, excessBend), 1.35) * 0.56;
+        return vec4(col, 1.0);
+      }
+    }
+
+    // Optional restrained 1px coordinate ruler (cool silver-blue on dark, deep indigo on light; ZERO yellow/green/red)
+    vec4 overlayRuler(vec4 base, vec2 screenM) {
+      if (uRuler < 0.5) return base;
+      float pxM = 56.0 / max(uRes.y, 1.0);
+      float xAxis = 1.0 - smoothstep(0.45 * pxM, 1.25 * pxM, abs(screenM.y));
+      float yAxis = 1.0 - smoothstep(0.45 * pxM, 1.25 * pxM, abs(screenM.x));
+      float tickX = (1.0 - smoothstep(0.45 * pxM, 1.25 * pxM, abs(fract(screenM.x + 0.5) - 0.5)))
+                  * step(abs(screenM.y), 0.35);
+      float tick5X = (1.0 - smoothstep(0.50 * pxM, 1.35 * pxM, abs(fract(screenM.x * 0.2 + 0.5) - 0.5) * 5.0))
+                   * step(abs(screenM.y), 0.72);
+      // Exact theoretical left/right critical curve vertical hairlines (clipped to |y| <= 7.5M)
+      float edgeL = (1.0 - smoothstep(0.55 * pxM, 1.45 * pxM, abs(screenM.x - uEdgeTheory.x)))
+                  * step(abs(screenM.y), 7.5);
+      float edgeR = (1.0 - smoothstep(0.55 * pxM, 1.45 * pxM, abs(screenM.x - uEdgeTheory.y)))
+                  * step(abs(screenM.y), 7.5);
+
+      float axes = max(xAxis, yAxis) * 0.28;
+      float ticks = max(tickX * 0.35, tick5X * 0.55);
+      float edges = max(edgeL, edgeR) * 0.72;
+      float aR = clamp(max(max(axes, ticks), edges), 0.0, 0.78);
+      if (aR <= 1e-4) return base;
+
+      vec3 rCol = (uLightBg > 0.5) ? vec3(0.169, 0.259, 0.408) : vec3(0.58, 0.76, 0.96);
+      // Standard Porter-Duff "over" in Premultiplied Alpha
+      return vec4(rCol * aR + base.rgb * (1.0 - aR), aR + base.a * (1.0 - aR));
+    }
+
+    void main() {
+      vec2 screenM = uvToScreenM(vUv);
+      RayResult res = traceKerrRay(screenM, uElev, uSpin);
+
+      // Quantitative GPU probe modes for automated 5-gate verification (read via gl.readPixels)
+      if (uProbeMode == 1) {
+        bool hasBad = isnan(res.exitDir.x) || isnan(res.exitDir.y) || isnan(res.exitDir.z)
+                   || isinf(res.exitDir.x) || isinf(res.exitDir.y) || isinf(res.exitDir.z)
+                   || isnan(res.minR) || isnan(res.totalSweep);
+        float capVal = res.captured ? 1.0 : 0.0;
+        float bendVal = clamp(computeExcessBend(screenM, res.totalSweep) / 8.0, 0.0, 1.0);
+        float stepVal = clamp(res.stepsUsed / float(KERR_MAX_STEPS), 0.0, 1.0);
+        fragColor = vec4(capVal, bendVal, stepVal, hasBad ? 1.0 : 0.0);
+        return;
+      }
+      if (uProbeMode == 2) {
+        // Encodes normalized 3D exitDir in RGB for exact geometric polar-axis x=0 continuity check
+        vec3 enc = res.captured ? vec3(0.0) : clamp(res.exitDir * 0.5 + 0.5, 0.0, 1.0);
+        fragColor = vec4(enc, res.captured ? 0.0 : 1.0);
         return;
       }
 
-      vec3 d = res.exitDir;
-      if (uGridMode > 0.5) {
-        float lon = atan(d.x, -d.z) / PI;
-        float lat = asin(clamp(d.y, -1.0, 1.0)) / (0.5 * PI);
-        vec2 g = abs(fract(vec2(lon * 12.0, lat * 6.0) + 0.5) - 0.5);
-        float line = 1.0 - smoothstep(0.02, 0.045, min(g.x, g.y));
-        float ring = exp(-sq((res.minR - 3.0) / 0.55));
-        vec3 col = vec3(0.05, 0.08, 0.16) * 0.55 + vec3(0.32, 0.44, 0.68) * line * 0.65 + vec3(0.92, 0.96, 1.0) * ring * 0.55;
-        float alpha = clamp(0.18 + line * 0.55 + ring * 0.65, 0.0, 0.92);
-        fragColor = vec4(col * alpha, alpha);
-      } else {
-        float ring = exp(-sq((res.minR - 3.0) / 0.42));
-        vec3 col = celestialOpal(atan(screenM.y, screenM.x) / TAU, 0.72, 0.25) * ring * 1.1;
-        float alpha = clamp(ring * 0.85, 0.0, 0.95);
-        fragColor = vec4(col, alpha);
+      // Evaluate base pixel in uniform control flow (so fwidth/dFdx/dFdy are 100% valid!)
+      vec4 center = shadeRay(res, screenM, true);
+      float edgeQuad = fwidth(res.captured ? 1.0 : 0.0);
+      float centerBend = res.captured ? 0.0 : computeExcessBend(screenM, res.totalSweep);
+
+      // 4x RGSS supersampling strictly on ~1-2px shadow boundary & critical-curve edge (<1% of pixels)
+      vec4 outCol = center;
+      if (edgeQuad > 0.0 || centerBend > 2.4) {
+        vec2 invRes = 1.0 / max(uRes, vec2(1.0));
+        vec2 offs[3] = vec2[3](
+          vec2( 0.375, -0.125),
+          vec2(-0.375,  0.125),
+          vec2(-0.125, -0.375)
+        );
+        vec4 acc = center;
+        for (int k = 0; k < 3; k++) {
+          vec2 sm = uvToScreenM(vUv + offs[k] * invRes);
+          RayResult rk = traceKerrRay(sm, uElev, uSpin);
+          acc += shadeRay(rk, sm, false);
+        }
+        outCol = acc * 0.25;
       }
+
+      outCol = overlayRuler(outCol, screenM);
+      fragColor = outCol;
     }`;
+
+    // Exact asymptotic Bardeen critical-curve left/right edges at equatorial view (for optional ruler display)
+    function computeBardeenEquatorialEdges(a) {
+      if (a < 1e-4) return [-CONTRACT.kerr.bCritSchwarzschild, CONTRACT.kerr.bCritSchwarzschild];
+      const rpPro = 2.0 * (1.0 + Math.cos((2.0 / 3.0) * Math.acos(-a)));
+      const rpRet = 2.0 * (1.0 + Math.cos((2.0 / 3.0) * Math.acos(a)));
+      const xi = (r) => -(r * r * (r - 3.0) + a * a * (r + 1.0)) / (a * (r - 1.0));
+      // Finite r_cam=64M factor sqrt(1 - 2/64) = 0.98425 aligns ruler tightly with actual ZAMO camera
+      const finiteScale = Math.sqrt(1.0 - 2.0 / CONTRACT.kerr.rCam);
+      return [-xi(rpPro) * finiteScale, -xi(rpRet) * finiteScale];
+    }
 
     const stage = document.getElementById('stage');
     const canvas = document.getElementById('gl');
     const metaEl = document.getElementById('meta');
     const errEl = document.getElementById('err');
+    const verifyPanel = document.getElementById('verifyPanel');
+    const verifyBody = document.getElementById('verifyBody');
+
     const state = {
       spin: CONTRACT.kerr.defaultSpin,
       elevDeg: CONTRACT.kerr.defaultElevDeg,
       rollDeg: CONTRACT.kerr.defaultRollDeg,
-      gridMode: true,
+      viewMode: 0, // 0=checker, 1=stars, 2=pure
       bgId: 'void',
+      ruler: false,
+      petMode: false,
       fps: 0,
     };
 
@@ -109,72 +442,343 @@
         elev: gl.getUniformLocation(prog, 'uElev'),
         roll: gl.getUniformLocation(prog, 'uRoll'),
         spin: gl.getUniformLocation(prog, 'uSpin'),
-        grid: gl.getUniformLocation(prog, 'uGridMode'),
+        viewMode: gl.getUniformLocation(prog, 'uViewMode'),
+        ruler: gl.getUniformLocation(prog, 'uRuler'),
+        lightBg: gl.getUniformLocation(prog, 'uLightBg'),
+        probeMode: gl.getUniformLocation(prog, 'uProbeMode'),
+        edgeTheory: gl.getUniformLocation(prog, 'uEdgeTheory'),
+        viewHalfM: gl.getUniformLocation(prog, 'uViewHalfM'),
       };
       const vao = gl.createVertexArray();
       gl.bindVertexArray(vao);
 
-      const updateMeta = () => {
-        metaEl.textContent = `a=${state.spin.toFixed(3)} | r+=${computeHorizon(state.spin).toFixed(3)}M | r_ISCO=${computeISCO(state.spin).toFixed(3)}M | 俯仰 ${state.elevDeg.toFixed(0)}° | ${state.fps} FPS`;
-      };
-      attachCameraControls(canvas, state, updateMeta);
-
-      document.getElementById('slSpin').addEventListener('input', (e) => {
-        state.spin = parseFloat(e.target.value);
-        document.getElementById('valSpin').textContent = state.spin.toFixed(3);
-        updateMeta();
-      });
-      const btnGrid = document.getElementById('btnGrid');
-      btnGrid.addEventListener('click', () => {
-        state.gridMode = !state.gridMode;
-        btnGrid.classList.toggle('active', state.gridMode);
-      });
+      const slSpin = document.getElementById('slSpin');
+      const valSpin = document.getElementById('valSpin');
+      const spinChips = [...document.querySelectorAll('.chip[data-spin]')];
+      const modeBtns = [...document.querySelectorAll('#modeBtns .btn')];
+      const btnRoll = document.getElementById('btnRoll');
+      const btnRuler = document.getElementById('btnRuler');
       const btnPet = document.getElementById('btnPet');
-      btnPet.addEventListener('click', () => {
-        stage.classList.toggle('pet-mode');
-        btnPet.classList.toggle('active', stage.classList.contains('pet-mode'));
-      });
-
       const bgWrap = document.getElementById('bgBtns');
+      const angWrap = document.getElementById('angBtns');
+
+      const syncUI = () => {
+        slSpin.value = String(state.spin);
+        valSpin.textContent = state.spin.toFixed(3);
+        spinChips.forEach((c) => c.classList.toggle('active', Math.abs(parseFloat(c.dataset.spin) - state.spin) < 5e-4));
+        modeBtns.forEach((b) => b.classList.toggle('active', parseInt(b.dataset.mode, 10) === state.viewMode));
+        [...bgWrap.children].forEach((b) => b.classList.toggle('active', b.dataset.bg === state.bgId));
+        [...angWrap.children].forEach((b) => b.classList.toggle('active', Math.abs(parseFloat(b.dataset.deg) - state.elevDeg) < 0.5));
+        btnRoll.textContent = Math.abs(state.rollDeg) < 0.5 ? '翻滚 0°' : `翻滚 ${state.rollDeg.toFixed(0)}°`;
+        btnRoll.classList.toggle('active', Math.abs(state.rollDeg) < 0.5);
+        btnRuler.classList.toggle('active', state.ruler);
+        stage.classList.toggle('pet-mode', state.petMode);
+        btnPet.classList.toggle('active', state.petMode);
+        applyLabTheme(stage, state.bgId);
+        metaEl.textContent =
+          `a=${state.spin.toFixed(3)} | r+=${computeHorizon(state.spin).toFixed(3)}M | r_ISCO=${computeISCO(state.spin).toFixed(3)}M | 俯仰 ${state.elevDeg.toFixed(0)}° | 翻滚 ${state.rollDeg.toFixed(0)}° | ${state.fps} FPS`;
+      };
+
+      attachCameraControls(canvas, state, syncUI);
+
+      slSpin.addEventListener('input', (e) => {
+        state.spin = parseFloat(e.target.value);
+        syncUI();
+      });
+      spinChips.forEach((c) => c.addEventListener('click', () => {
+        state.spin = parseFloat(c.dataset.spin);
+        syncUI();
+      }));
+      modeBtns.forEach((b) => b.addEventListener('click', () => {
+        state.viewMode = parseInt(b.dataset.mode, 10);
+        if (state.viewMode !== 2 && state.bgId !== 'void') {
+          state.bgId = 'void';
+        }
+        syncUI();
+      }));
+
       CONTRACT.backgrounds.forEach((b) => {
         const btn = document.createElement('button');
-        btn.className = 'btn' + (b.id === state.bgId ? ' active' : '');
-        btn.textContent = b.label.split(' ')[0];
+        btn.className = 'btn';
+        btn.dataset.bg = b.id;
+        btn.textContent = b.id === 'void' ? '深空' : b.id === 'gray' ? '中灰' : '浅砂';
         btn.addEventListener('click', () => {
           state.bgId = b.id;
-          applyLabTheme(stage, b.id);
-          [...bgWrap.children].forEach((c) => c.classList.remove('active'));
-          btn.classList.add('active');
+          // Art Director Mandate 2: clicking non-black bg auto-switches to Pure Horizon Premultiplied Alpha mode
+          if (b.id !== 'void' && state.viewMode !== 2) {
+            state.viewMode = 2;
+          }
+          syncUI();
         });
         bgWrap.appendChild(btn);
       });
 
-      const angWrap = document.getElementById('angBtns');
       CONTRACT.standardAnglesDeg.forEach((deg) => {
         const btn = document.createElement('button');
         btn.className = 'btn';
+        btn.dataset.deg = String(deg);
         btn.textContent = (deg > 0 ? '+' : '') + deg + '°';
-        btn.addEventListener('click', () => { state.elevDeg = deg; updateMeta(); });
+        btn.addEventListener('click', () => { state.elevDeg = deg; syncUI(); });
         angWrap.appendChild(btn);
       });
 
-      const tickFps = createFpsTracker((fps) => { state.fps = fps; updateMeta(); });
-      const loop = (now) => {
-        tickFps(now);
-        const { w, h } = resizeCanvas(canvas, 1.75);
+      btnRoll.addEventListener('click', () => {
+        state.rollDeg = Math.abs(state.rollDeg) < 0.5 ? CONTRACT.kerr.defaultRollDeg : 0.0;
+        syncUI();
+      });
+      btnRuler.addEventListener('click', () => { state.ruler = !state.ruler; syncUI(); });
+      btnPet.addEventListener('click', () => { state.petMode = !state.petMode; syncUI(); });
+
+      function renderOnce(opts = {}) {
+        const spin = opts.spin ?? state.spin;
+        const elevDeg = opts.elevDeg ?? state.elevDeg;
+        const rollDeg = opts.rollDeg ?? state.rollDeg;
+        const viewMode = opts.viewMode ?? state.viewMode;
+        const ruler = opts.ruler ?? state.ruler;
+        const probeMode = opts.probeMode ?? 0;
+        const viewHalfM = opts.viewHalfM ?? CONTRACT.kerr.defaultViewHalfRadiusM;
+        const { w, h } = opts.size || resizeCanvas(canvas, 1.75);
+        if (opts.size && (canvas.width !== w || canvas.height !== h)) {
+          canvas.width = w;
+          canvas.height = h;
+        }
+        const [eL, eR] = computeBardeenEquatorialEdges(spin);
         gl.viewport(0, 0, w, h);
         gl.clearColor(0, 0, 0, 0);
         gl.clear(gl.COLOR_BUFFER_BIT);
         gl.useProgram(prog);
         gl.uniform2f(u.res, w, h);
-        gl.uniform1f(u.elev, state.elevDeg * Math.PI / 180);
-        gl.uniform1f(u.roll, state.rollDeg * Math.PI / 180);
-        gl.uniform1f(u.spin, state.spin);
-        gl.uniform1f(u.grid, state.gridMode ? 1.0 : 0.0);
+        gl.uniform1f(u.elev, elevDeg * Math.PI / 180);
+        gl.uniform1f(u.roll, rollDeg * Math.PI / 180);
+        gl.uniform1f(u.spin, spin);
+        gl.uniform1i(u.viewMode, viewMode);
+        gl.uniform1f(u.ruler, ruler ? 1.0 : 0.0);
+        gl.uniform1f(u.lightBg, state.bgId === 'light' ? 1.0 : 0.0);
+        gl.uniform1i(u.probeMode, probeMode);
+        gl.uniform2f(u.edgeTheory, eL, eR);
+        gl.uniform1f(u.viewHalfM, viewHalfM);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        return { w, h };
+      }
+
+      // Quantitative GPU-readback 5-Gate Physics Verification Suite
+      function runQuantitativeVerification() {
+        const origW = canvas.width, origH = canvas.height;
+        const pw = 768, ph = 768;
+        const buf = new Uint8Array(pw * ph * 4);
+        const edgeM = (edgeIdx, N, halfM) => ((edgeIdx / N) - 0.5) * (2.0 * halfM);
+        const centerM = (idx, N, halfM) => (((idx + 0.5) / N) - 0.5) * (2.0 * halfM);
+
+        // High-precision 0.026 M/px shadow-edge probe (viewHalfM = 10.0M)
+        const measureShadow = (spin, elevDeg) => {
+          const halfM = 10.0;
+          renderOnce({ spin, elevDeg, rollDeg: 0, viewMode: 0, ruler: false, probeMode: 1, viewHalfM: halfM, size: { w: pw, h: ph } });
+          gl.readPixels(0, 0, pw, ph, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+
+          const midY = ph >> 1;
+          let minX = pw, maxX = -1, minY = ph, maxY = -1;
+          let nanCount = 0;
+
+          for (let y = 0; y < ph; y++) {
+            for (let x = 0; x < pw; x++) {
+              const o = (y * pw + x) * 4;
+              if (buf[o + 3] > 0) nanCount++;
+              if (buf[o] > 128) {
+                if (x < minX) minX = x;
+                if (x > maxX) maxX = x;
+                if (y < minY) minY = y;
+                if (y > maxY) maxY = y;
+              }
+            }
+          }
+
+          let eqL = pw, eqR = -1;
+          for (let x = 0; x < pw; x++) {
+            if (buf[(midY * pw + x) * 4] > 128) {
+              if (x < eqL) eqL = x;
+              if (x > eqR) eqR = x;
+            }
+          }
+
+          const leftSamples = [];
+          for (let y = 0; y < ph; y++) {
+            const yM = centerM(y, ph, halfM);
+            if (Math.abs(yM) <= 2.5) {
+              for (let x = 0; x < pw; x++) {
+                if (buf[(y * pw + x) * 4] > 128) {
+                  leftSamples.push(edgeM(x, pw, halfM));
+                  break;
+                }
+              }
+            }
+          }
+          const leftFlatSpan = leftSamples.length ? (Math.max(...leftSamples) - Math.min(...leftSamples)) : 99;
+
+          const xL = edgeM(eqL, pw, halfM);
+          const xR = edgeM(eqR + 1, pw, halfM);
+          const yB = edgeM(minY, ph, halfM);
+          const yT = edgeM(maxY + 1, ph, halfM);
+          const ratio = Math.abs(xR / Math.min(xL, -1e-6));
+          return { xL, xR, yB, yT, ratio, leftFlatSpan, nanCount };
+        };
+
+        // Full-screen 28M step-budget & NaN scan
+        const measureFullScreenBudget = (spin, elevDeg) => {
+          renderOnce({ spin, elevDeg, rollDeg: 0, viewMode: 0, ruler: false, probeMode: 1, viewHalfM: 28.0, size: { w: pw, h: ph } });
+          gl.readPixels(0, 0, pw, ph, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+          let nanCount = 0, stepSum = 0;
+          for (let i = 0; i < pw * ph; i++) {
+            const o = i * 4;
+            if (buf[o + 3] > 0) nanCount++;
+            stepSum += (buf[o + 2] / 255) * 96.0;
+          }
+          return { nanCount, avgSteps: stepSum / (pw * ph) };
+        };
+
+        // Measure true 3D exitDir geometric continuity across polar axis x = 0 (2nd difference = zero seam!)
+        const measurePolarSeam = (spin, elevDeg) => {
+          renderOnce({ spin, elevDeg, rollDeg: 0, viewMode: 0, ruler: false, probeMode: 2, viewHalfM: 28.0, size: { w: pw, h: ph } });
+          gl.readPixels(0, 0, pw, ph, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+          const cx = pw >> 1;
+          const readDir = (x, y) => {
+            const o = (y * pw + x) * 4;
+            return [(buf[o] / 255) * 2 - 1, (buf[o + 1] / 255) * 2 - 1, (buf[o + 2] / 255) * 2 - 1, buf[o + 3]];
+          };
+          let maxJump = 0;
+          let sumJump = 0;
+          let count = 0;
+          for (let y = 16; y < ph - 16; y++) {
+            const yM = centerM(y, ph, 28.0);
+            if (Math.abs(yM) < 7.5) continue;
+            const dL2 = readDir(cx - 2, y);
+            const dL1 = readDir(cx - 1, y);
+            const dR1 = readDir(cx, y);
+            const dR2 = readDir(cx + 1, y);
+            if (dL2[3] < 200 || dL1[3] < 200 || dR1[3] < 200 || dR2[3] < 200) continue;
+            // Compare step across midline (cx-1 -> cx) against neighboring smooth steps
+            let jump2 = 0;
+            for (let k = 0; k < 3; k++) {
+              const midStep = dR1[k] - dL1[k];
+              const refStep = 0.5 * ((dL1[k] - dL2[k]) + (dR2[k] - dR1[k]));
+              const diff = midStep - refStep;
+              jump2 += diff * diff;
+            }
+            const jump = Math.sqrt(jump2);
+            if (jump > maxJump) maxJump = jump;
+            sumJump += jump;
+            count++;
+          }
+          return { maxJump, avgJump: sumJump / Math.max(count, 1) };
+        };
+
+        // Gate 1: Schwarzschild (a=0, elev=0)
+        const g1 = measureShadow(0.0, 0.0);
+        const g1ErrL = Math.abs(Math.abs(g1.xL) - 5.19615) / 5.19615 * 100;
+        const g1ErrR = Math.abs(Math.abs(g1.xR) - 5.19615) / 5.19615 * 100;
+        const g1Circ = Math.abs((g1.xR - g1.xL) - (g1.yT - g1.yB)) / (g1.xR - g1.xL) * 100;
+        const g1Pass = g1ErrL < 1.5 && g1ErrR < 1.5 && g1Circ < 1.5;
+
+        // Gate 2: Extreme Kerr D-shape & handedness (a=0.985 & a=0.998, elev=0)
+        const g2a = measureShadow(0.985, 0.0);
+        const g2b = measureShadow(0.998, 0.0);
+        const g2Pass = g2a.xL < 0 && g2a.xR > 0 && g2a.ratio > 2.95 && g2b.ratio > 3.25 && g2b.leftFlatSpan < 0.40;
+
+        // Gate 3: Polar axis x=0 geometric zero-seam across elev = 0, +14, +40, +70 (a=0.985)
+        const g3Angles = [0, 14, 40, 70];
+        const g3Results = g3Angles.map((deg) => ({ deg, ...measurePolarSeam(0.985, deg) }));
+        const g3MaxJump = Math.max(...g3Results.map((r) => r.maxJump));
+        const g3Pass = g3MaxJump < 0.025; // < 0.025 rad (~1.4 deg max 8-bit quantized 2nd diff) => zero seam
+
+        // Gate 4: Inclination D-shape degeneration (a=0.998 at 0, +14, +40, +70, +85)
+        // Exact GR finite r_cam=64M ratios: 0°=3.33, 14°=3.21, 40°=2.44, 70°=1.42, 85°=1.09
+        const g4_0  = g2b;
+        const g4_14 = measureShadow(0.998, 14.0);
+        const g4_40 = measureShadow(0.998, 40.0);
+        const g4_70 = measureShadow(0.998, 70.0);
+        const g4_85 = measureShadow(0.998, 85.0);
+        const g4Pass = g4_0.ratio > g4_14.ratio && g4_14.ratio > g4_40.ratio
+          && g4_40.ratio > g4_70.ratio && g4_70.ratio > g4_85.ratio && g4_85.ratio < 1.15;
+
+        // Gate 5: Zero NaN/Inf across spins & angles + full-screen 28M avg steps budget
+        const g5Full = measureFullScreenBudget(0.985, 14.0);
+        const g5Extra = [
+          measureFullScreenBudget(0.985, 23.0),
+          measureFullScreenBudget(0.985, -15.0),
+          measureFullScreenBudget(0.985, 70.0),
+        ];
+        const totalNaN = g1.nanCount + g2a.nanCount + g2b.nanCount + g4_14.nanCount + g4_40.nanCount + g4_70.nanCount + g4_85.nanCount
+          + g5Full.nanCount + g5Extra.reduce((s, r) => s + r.nanCount, 0);
+        const avgSteps14 = g5Full.avgSteps;
+        const g5Pass = totalNaN === 0 && avgSteps14 <= 44.0;
+
+        // Restore live viewport
+        canvas.width = origW;
+        canvas.height = origH;
+        renderOnce();
+
+        return {
+          allPass: g1Pass && g2Pass && g3Pass && g4Pass && g5Pass,
+          gate1: { pass: g1Pass, xL: g1.xL, xR: g1.xR, yB: g1.yB, yT: g1.yT, errLPct: g1ErrL, errRPct: g1ErrR, circPct: g1Circ },
+          gate2: {
+            pass: g2Pass,
+            a0985: { xL: g2a.xL, xR: g2a.xR, ratio: g2a.ratio, leftFlatSpan: g2a.leftFlatSpan },
+            a0998: { xL: g2b.xL, xR: g2b.xR, ratio: g2b.ratio, leftFlatSpan: g2b.leftFlatSpan },
+          },
+          gate3: { pass: g3Pass, seams: g3Results },
+          gate4: {
+            pass: g4Pass,
+            ratio0: g4_0.ratio, ratio14: g4_14.ratio, ratio40: g4_40.ratio, ratio70: g4_70.ratio, ratio85: g4_85.ratio,
+          },
+          gate5: { pass: g5Pass, totalNaN, avgSteps14, fps: state.fps },
+        };
+      }
+
+      const showVerification = () => {
+        verifyPanel.style.display = 'block';
+        verifyBody.textContent = '正在执行 GPU 读回检验…';
+        requestAnimationFrame(() => {
+          const r = runQuantitativeVerification();
+          const tag = (ok) => ok ? '<span class="pass">[PASS]</span>' : '<span class="fail">[FAIL]</span>';
+          verifyBody.innerHTML = [
+            `${tag(r.gate1.pass)} 1. 史瓦西退化 (a=0, 0°)`,
+            `   左右缘: ${r.gate1.xL.toFixed(3)}M / +${r.gate1.xR.toFixed(3)}M (误差 ${r.gate1.errLPct.toFixed(2)}% / ${r.gate1.errRPct.toFixed(2)}%, 椭圆度 ${r.gate1.circPct.toFixed(2)}%)`,
+            `${tag(r.gate2.pass)} 2. 极端克尔 D 形与手性 (0°)`,
+            `   a=0.985: ${r.gate2.a0985.xL.toFixed(3)}M / +${r.gate2.a0985.xR.toFixed(3)}M (比 ${r.gate2.a0985.ratio.toFixed(2)}:1)`,
+            `   a=0.998: ${r.gate2.a0998.xL.toFixed(3)}M / +${r.gate2.a0998.xR.toFixed(3)}M (比 ${r.gate2.a0998.ratio.toFixed(2)}:1, 左壁直度 ${r.gate2.a0998.leftFlatSpan.toFixed(2)}M)`,
+            `${tag(r.gate3.pass)} 3. 棋盘极轴 x=0 零接缝 (a=0.985, exitDir 二阶跳变)`,
+            `   最大跳变: ${r.gate3.seams.map(s => `${s.deg}°:${s.maxJump.toFixed(4)}`).join(' | ')}`,
+            `${tag(r.gate4.pass)} 4. 俯仰角 D 形退化 (a=0.998)`,
+            `   非对称比: 0°:${r.gate4.ratio0.toFixed(2)} → +14°:${r.gate4.ratio14.toFixed(2)} → +40°:${r.gate4.ratio40.toFixed(2)} → +70°:${r.gate4.ratio70.toFixed(2)} → +85°:${r.gate4.ratio85.toFixed(2)}`,
+            `${tag(r.gate5.pass)} 5. 零 NaN 与算力预算`,
+            `   NaN 像素: ${r.gate5.totalNaN} | 全屏均值步数: ${r.gate5.avgSteps14.toFixed(1)} (预算 ≤44) | 当前 ${state.fps} FPS`,
+          ].join('\n');
+        });
+      };
+
+      document.getElementById('btnVerify').addEventListener('click', showVerification);
+      document.getElementById('btnRerun').addEventListener('click', showVerification);
+      document.getElementById('btnCloseVerify').addEventListener('click', () => {
+        verifyPanel.style.display = 'none';
+      });
+
+      // Clean automation API for deterministic multi-angle inspection & quantitative verification
+      window.__SUBA_API__ = {
+        setState(patch) {
+          Object.assign(state, patch);
+          syncUI();
+          renderOnce();
+        },
+        getState() { return { ...state }; },
+        runVerification: runQuantitativeVerification,
+      };
+
+      const tickFps = createFpsTracker((fps) => { state.fps = fps; syncUI(); });
+      const loop = (now) => {
+        tickFps(now);
+        renderOnce();
         requestAnimationFrame(loop);
       };
-      updateMeta();
+      syncUI();
       requestAnimationFrame(loop);
     } catch (e) {
       errEl.style.display = 'block';
