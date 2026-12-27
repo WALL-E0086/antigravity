@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>子项目 B 实验室 · 真 3D 体积吸积盘材质与流场</title>
+  <style>
+    * { box-sizing:border-box; margin:0; padding:0; }
+    html, body { width:100%; height:100%; overflow:hidden; background:#04060B; color:#eef3ff; font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif; user-select:none; }
+    #stage { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; transition:background-color 0.2s; }
+    canvas { width:100%; height:100%; display:block; cursor:grab; }
+    #stage.pet-mode canvas { width:200px; height:200px; border-radius:16px; box-shadow:0 0 0 1px rgba(255,255,255,0.22), 0 16px 40px rgba(0,0,0,0.45); }
+    .hud { position:fixed; top:14px; left:14px; background:rgba(8,12,24,0.76); border:1px solid rgba(200,220,255,0.18); border-radius:12px; padding:10px 14px; backdrop-filter:blur(8px); }
+    .hud h1 { font-size:13px; font-weight:600; color:#cfe6ff; margin-bottom:4px; }
+    .hud .meta { font-size:12px; color:#9fb0d4; }
+    .bar { position:fixed; bottom:14px; left:50%; transform:translateX(-50%); display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:8px; background:rgba(8,12,24,0.82); border:1px solid rgba(200,220,255,0.18); border-radius:14px; padding:8px 12px; backdrop-filter:blur(8px); max-width:96vw; }
+    .btn { background:rgba(255,255,255,0.06); color:#eef3ff; border:1px solid rgba(200,220,255,0.2); border-radius:8px; padding:4px 9px; font-size:12px; cursor:pointer; text-decoration:none; }
+    .btn.active, .btn:hover { background:rgba(140,185,255,0.24); border-color:rgba(190,220,255,0.45); }
+    #err { position:fixed; top:14px; right:14px; background:#3a0e18; border:1px solid #ff6b8b; color:#ffd7e0; padding:10px 14px; border-radius:10px; display:none; max-width:420px; font-family:monospace; font-size:11px; white-space:pre-wrap; }
+  </style>
+</head>
+<body>
+  <div id="stage"><canvas id="gl"></canvas></div>
+  <div class="hud">
+    <h1>子项目 B · 真 3D 体积吸积盘实验室（骨架就绪 · 零金色/零绿色）</h1>
+    <div class="meta" id="meta">加载中…</div>
+  </div>
+  <div id="err"></div>
+
+  <div class="bar">
+    <a class="btn" href="../index.html">← 总控台</a>
+    <button class="btn" id="btnPet">200px 桌宠框</button>
+    <span id="bgBtns"></span>
+    <span id="angBtns"></span>
+  </div>
+
+  <script type="module">
+    import { CONTRACT, computeISCO } from '../shared/contract.js';
+    import { FULLSCREEN_QUAD_VS, createWebGL2Context, compileProgram, createFpsTracker, attachCameraControls, resizeCanvas, applyLabTheme } from '../shared/gl_utils.js';
+    import { GLSL_COMMON } from '../shared/glsl_common.js';
+    import { DISK_VOLUME_GLSL } from './disk_volume.glsl.js';
+
+    const FS = `#version 300 es
+    precision highp float;
+    in vec2 vUv;
+    out vec4 fragColor;
+    uniform vec2  uRes;
+    uniform float uTime;
+    uniform float uElev;
+    uniform float uRoll;
+    uniform float uSpin;
+    ${GLSL_COMMON}
+    ${DISK_VOLUME_GLSL}
+
+    void main() {
+      float aspect = uRes.x / max(uRes.y, 1.0);
+      vec2 ndc = (vUv - 0.5) * vec2(aspect, 1.0) * 2.0;
+      float c = cos(uRoll), s = sin(uRoll);
+      vec2 pRot = vec2(c * ndc.x - s * ndc.y, s * ndc.x + c * ndc.y);
+      vec2 screenM = pRot * 28.0;
+
+      float rCam = 64.0;
+      float rPlus = kerrHorizon(uSpin);
+      float rIsco = kerrISCO(uSpin);
+      vec3 n = vec3(0.0, cos(uElev), sin(uElev));
+      vec3 e1 = vec3(1.0, 0.0, 0.0);
+      vec3 e2 = normalize(cross(n, e1));
+
+      vec3 x = vec3(0.0, 0.0, rCam);
+      vec3 v = normalize(vec3(screenM.x, screenM.y, -rCam));
+      vec3 hvec = cross(x, v);
+      float h2 = dot(hvec, hvec);
+
+      vec3 L = vec3(0.0);
+      float T = 1.0;
+      bool captured = false;
+
+      for (int i = 0; i < 96; i++) {
+        float r2 = max(dot(x, x), 1e-6);
+        float r = sqrt(r2);
+        if (r <= rPlus + 0.015) { captured = true; break; }
+        if (r > 84.0 && dot(x, v) > 0.0) break;
+
+        float yBH = dot(x, n);
+        bool inDiskBox = (r > rIsco * 0.9 && r < 14.6 && abs(yBH) < 3.2);
+        float dt = inDiskBox ? clamp(0.11 * r, 0.14, 0.58) : clamp(0.18 * r, 0.05, 2.40);
+
+        if (inDiskBox && T > 0.015) {
+          float phi = atan(dot(x, e2), x.x);
+          vec3 gasDir = normalize(cross(n, x));
+          float beta = clamp(inversesqrt(max(r - 1.0, 0.5)), 0.0, 0.85);
+          float dopG = 1.0 / max(1.0 + beta * dot(gasDir, normalize(v)) * 0.72, 0.35);
+          vec4 vol = sampleVolumetricDisk(r, yBH, phi, rIsco, uTime * 0.45, dopG);
+          if (vol.a > 1e-4) {
+            L += T * vol.rgb * dt;
+            T *= exp(-vol.a * dt);
+          }
+        }
+
+        vec3 acc = -3.0 * h2 * x / (r2 * r2 * r);
+        v += acc * (0.5 * dt);
+        x += v * dt;
+        r2 = max(dot(x, x), 1e-6);
+        r = sqrt(r2);
+        acc = -3.0 * h2 * x / (r2 * r2 * r);
+        v += acc * (0.5 * dt);
+      }
+
+      vec3 rgb = acesFilm(L * 1.15);
+      float alpha = captured ? 1.0 : clamp(1.0 - T, 0.0, 1.0);
+      if (captured) rgb = mix(vec3(0.008, 0.012, 0.024), rgb, clamp(1.0 - T, 0.0, 1.0));
+      fragColor = vec4(rgb * alpha, alpha);
+    }`;
+
+    const stage = document.getElementById('stage');
+    const canvas = document.getElementById('gl');
+    const metaEl = document.getElementById('meta');
+    const errEl = document.getElementById('err');
+    const state = {
+      spin: CONTRACT.kerr.defaultSpin,
+      elevDeg: CONTRACT.kerr.defaultElevDeg,
+      rollDeg: CONTRACT.kerr.defaultRollDeg,
+      bgId: 'void',
+      fps: 0,
+    };
+
+    try {
+      const gl = createWebGL2Context(canvas);
+      const prog = compileProgram(gl, FULLSCREEN_QUAD_VS, FS);
+      const u = {
+        res: gl.getUniformLocation(prog, 'uRes'),
+        time: gl.getUniformLocation(prog, 'uTime'),
+        elev: gl.getUniformLocation(prog, 'uElev'),
+        roll: gl.getUniformLocation(prog, 'uRoll'),
+        spin: gl.getUniformLocation(prog, 'uSpin'),
+      };
+      gl.bindVertexArray(gl.createVertexArray());
+
+      const updateMeta = () => {
+        metaEl.textContent = `真 3D 体积步进骨架 | r_ISCO=${computeISCO(state.spin).toFixed(2)}M | 俯仰 ${state.elevDeg.toFixed(0)}° | ${state.fps} FPS`;
+      };
+      attachCameraControls(canvas, state, updateMeta);
+
+      const btnPet = document.getElementById('btnPet');
+      btnPet.addEventListener('click', () => {
+        stage.classList.toggle('pet-mode');
+        btnPet.classList.toggle('active', stage.classList.contains('pet-mode'));
+      });
+      const bgWrap = document.getElementById('bgBtns');
+      CONTRACT.backgrounds.forEach((b) => {
+        const btn = document.createElement('button');
+        btn.className = 'btn' + (b.id === state.bgId ? ' active' : '');
+        btn.textContent = b.label.split(' ')[0];
+        btn.addEventListener('click', () => {
+          state.bgId = b.id;
+          applyLabTheme(stage, b.id);
+          [...bgWrap.children].forEach((c) => c.classList.remove('active'));
+          btn.classList.add('active');
+        });
+        bgWrap.appendChild(btn);
+      });
+      const angWrap = document.getElementById('angBtns');
+      CONTRACT.standardAnglesDeg.forEach((deg) => {
+        const btn = document.createElement('button');
+        btn.className = 'btn';
+        btn.textContent = (deg > 0 ? '+' : '') + deg + '°';
+        btn.addEventListener('click', () => { state.elevDeg = deg; updateMeta(); });
+        angWrap.appendChild(btn);
+      });
+
+      const tickFps = createFpsTracker((fps) => { state.fps = fps; updateMeta(); });
+      const t0 = performance.now();
+      const loop = (now) => {
+        tickFps(now);
+        const { w, h } = resizeCanvas(canvas, 1.75);
+        gl.viewport(0, 0, w, h);
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.useProgram(prog);
+        gl.uniform2f(u.res, w, h);
+        gl.uniform1f(u.time, (now - t0) * 0.001);
+        gl.uniform1f(u.elev, state.elevDeg * Math.PI / 180);
+        gl.uniform1f(u.roll, state.rollDeg * Math.PI / 180);
+        gl.uniform1f(u.spin, state.spin);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        requestAnimationFrame(loop);
+      };
+      updateMeta();
+      requestAnimationFrame(loop);
+    } catch (e) {
+      errEl.style.display = 'block';
+      errEl.textContent = String(e.message || e);
+    }
+  </script>
+</body>
+</html>
