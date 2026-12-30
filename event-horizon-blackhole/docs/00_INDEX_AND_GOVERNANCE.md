@@ -55,7 +55,7 @@
 2. **反拍马屁与真实产品讨论（RSI 原则）**：任何角色都必须站在**资深产品设计师 / 物理顾问 / 美术总监**的立场直言利弊；当新需求与现有美学或物理底层冲突时，**必须先坦诚反对并给出减法替代方案**，绝不盲目附和硬塞补丁。
 3. **寓教于做**：每次关键技术或物理决策前，用通俗中文讲清“物理真相是什么、工程代价是什么、为什么这么取舍”。
 4. **安全与版本红线**：
-   - 本地 Git 仅提交到 `master`，**严禁擅自推送到 GitHub 或任何公网远端**。
+   - **双端私有同步（极空间 + GitHub 私有总仓）**：同步推送至家里极空间私有 Gitea（`http://192.168.50.172:3000/yuhao/`）与用户私有 GitHub 总仓（`https://github.com/WALL-E0086/antigravity.git`，本项目位于 `event-horizon-blackhole/` 一级目录，内部保持 A/B/C/D 模块结构不拆散）；推送前须确认 GitHub 仓库为 **Private**。
    - 不提交 `.env`、密钥、`*.mp4`、`*.gif`、用户未追踪的原图参考（`BH-PF1.jpg`、`nikke*`、`wifu/`）。
    - 封存的历史基准文件（`index.html` V8.9、`index_v9_flow.html`、`index_v10_inkriver.html`、`index_v11_synthesis.html`、`index_v12_bhpf1.html`、`compare.html`）**只读保留，不再破坏性覆写**，用于最终制作版本进化对比视频。
    - 图片生成始终优先通过**内置浏览器调用 Google Flow**。
