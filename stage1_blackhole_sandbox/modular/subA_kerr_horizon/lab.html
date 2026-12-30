@@ -231,69 +231,6 @@
       return baseCol;
     }
 
-    // Pole-seam-free sparse analytic point-star field via cube-face 3x3 neighborhood + footprint flux conservation
-    vec3 evalPointStars(vec3 d, float excessBend) {
-      vec3 ad = abs(d);
-      int face;
-      vec2 uv;
-      if (ad.x >= ad.y && ad.x >= ad.z) {
-        face = (d.x >= 0.0) ? 0 : 1;
-        uv = vec2((d.x >= 0.0 ? -d.z : d.z), d.y) / max(ad.x, 1e-6);
-      } else if (ad.y >= ad.x && ad.y >= ad.z) {
-        face = (d.y >= 0.0) ? 2 : 3;
-        uv = vec2(d.x, (d.y >= 0.0 ? -d.z : d.z)) / max(ad.y, 1e-6);
-      } else {
-        face = (d.z >= 0.0) ? 4 : 5;
-        uv = vec2((d.z >= 0.0 ? d.x : -d.x), d.y) / max(ad.z, 1e-6);
-      }
-
-      // Pixel angular footprint on unit sphere
-      float pxFoot = max(length(dFdx(d)), length(dFdy(d)));
-      float gridN = 22.0;
-      vec2 gp = (uv * 0.5 + 0.5) * gridN;
-      vec2 cell = floor(gp);
-
-      vec3 col = vec3(0.016, 0.024, 0.043); // #04060B deep void
-
-      for (int ox = -1; ox <= 1; ox++) {
-        for (int oy = -1; oy <= 1; oy++) {
-          vec2 cId = cell + vec2(float(ox), float(oy));
-          if (cId.x < 0.0 || cId.x >= gridN || cId.y < 0.0 || cId.y >= gridN) continue;
-          vec3 seed = vec3(cId, float(face) * 19.37 + 7.13);
-          float occ = hash31(seed);
-          if (occ > 0.26) continue; // Crisp sparse starfield (~30 stars in camera FOV)
-
-          vec2 jitter = vec2(hash31(seed + 13.7), hash31(seed + 41.3)) * 0.72 + 0.14;
-          vec2 starUv = ((cId + jitter) / gridN) * 2.0 - 1.0;
-
-          vec3 sDir;
-          if (face == 0)      sDir = vec3( 1.0,  starUv.y, -starUv.x);
-          else if (face == 1) sDir = vec3(-1.0,  starUv.y,  starUv.x);
-          else if (face == 2) sDir = vec3( starUv.x,  1.0, -starUv.y);
-          else if (face == 3) sDir = vec3( starUv.x, -1.0,  starUv.y);
-          else if (face == 4) sDir = vec3( starUv.x,  starUv.y,  1.0);
-          else                sDir = vec3(-starUv.x,  starUv.y, -1.0);
-          sDir = normalize(sDir);
-
-          float ang = length(d - sDir);
-          float mag = mix(0.0008, 0.0021, pow(hash31(seed + 73.1), 2.4));
-          float sigma = max(mag, pxFoot * 0.76);
-          float flux = clamp(sq(mag / sigma), 0.16, 1.0);
-          float lum = exp(-0.5 * sq(ang / sigma)) * flux * mix(0.75, 1.55, hash31(seed + 91.9));
-
-          // Strictly cool celestial palette (ice-white, glacial cyan, sapphire, pale amethyst; ZERO gold/green)
-          float tintPhase = hash31(seed + 117.3);
-          vec3 starCol = celestialOpal(tintPhase, 0.78, 0.24);
-          col += starCol * lum;
-        }
-      }
-
-      // Delicate pure-silver geodesic critical-curve whisper
-      float ring = pow(smoothstep(2.35, 5.65, excessBend), 1.35);
-      col += vec3(0.95, 0.98, 1.00) * ring * 0.56;
-      return acesFilm(col * 1.05);
-    }
-
     // Pure Horizon Mode: Premultiplied Alpha (Alpha=1.0 abyssal core, pure silver-white micro-glow, Alpha=0 outside)
     vec4 evalPureHorizon(RayResult res, vec2 screenM) {
       if (res.captured) {
@@ -312,21 +249,19 @@
       if (uViewMode == 2) {
         return evalPureHorizon(res, screenM);
       }
+      if (uViewMode == 1) {
+        // Point-Star Mode Pass 1: outputs exact Kerr shadow coverage in A channel for HDR Pass 2/3 compositing
+        // Zero artificial white ring so true lensed Einstein-ring star crowd naturally defines the D-shadow!
+        return vec4(0.0, 0.0, 0.0, res.captured ? 1.0 : 0.0);
+      }
       if (res.captured) {
         return vec4(0.008, 0.012, 0.024, 1.0);
       }
       float excessBend = computeExcessBend(screenM, res.totalSweep);
-      if (uViewMode == 0) {
-        vec3 col = useDerivs
-          ? evalCheckerSky(res.exitDir, excessBend)
-          : mix(vec3(0.039, 0.065, 0.123), vec3(0.95, 0.98, 1.00), pow(smoothstep(2.35, 5.65, excessBend), 1.35) * 0.72);
-        return vec4(col, 1.0);
-      } else {
-        vec3 col = useDerivs
-          ? evalPointStars(res.exitDir, excessBend)
-          : vec3(0.016, 0.024, 0.043) + vec3(0.95, 0.98, 1.00) * pow(smoothstep(2.35, 5.65, excessBend), 1.35) * 0.56;
-        return vec4(col, 1.0);
-      }
+      vec3 col = useDerivs
+        ? evalCheckerSky(res.exitDir, excessBend)
+        : mix(vec3(0.039, 0.065, 0.123), vec3(0.95, 0.98, 1.00), pow(smoothstep(2.35, 5.65, excessBend), 1.35) * 0.72);
+      return vec4(col, 1.0);
     }
 
     // Optional restrained 1px coordinate ruler (cool silver-blue on dark, deep indigo on light; ZERO yellow/green/red)
@@ -385,7 +320,8 @@
 
       // 4x RGSS supersampling strictly on ~1-2px shadow boundary & critical-curve edge (<1% of pixels)
       vec4 outCol = center;
-      if (edgeQuad > 0.0 || centerBend > 2.4) {
+      bool needAA = (edgeQuad > 0.0) || (uViewMode != 1 && centerBend > 2.4);
+      if (needAA) {
         vec2 invRes = 1.0 / max(uRes, vec2(1.0));
         vec2 offs[3] = vec2[3](
           vec2( 0.375, -0.125),
@@ -401,9 +337,462 @@
         outCol = acc * 0.25;
       }
 
-      outCol = overlayRuler(outCol, screenM);
+      if (uViewMode != 1) {
+        outCol = overlayRuler(outCol, screenM);
+      }
       fragColor = outCol;
     }`;
+
+    // ------------------------------------------------------------------
+    // Pass 2: True Independent Kerr Point-Source Lensing (Instanced Billboard Quads, ZERO gl.POINTS, ZERO stretching)
+    // Uses exact K1-Mino Kerr geodesics + strong-field Darwin guess + tangent-plane damped LM + 3D triple-product magnification
+    // ------------------------------------------------------------------
+    const STAR_VS = `#version 300 es
+    precision highp float;
+
+    layout(location = 0) in vec4 aStarDirImg; // xyz = unit dir in BH inertial frame, w = imgIdx (0=primary, 1=secondary)
+    layout(location = 1) in vec4 aStarMeta;   // x = magRank [0..1], y = colorSeed [0..1], z = twinklePhase, w = depthLayer
+
+    uniform vec2  uRes;
+    uniform float uDpr;
+    uniform float uElev;
+    uniform float uRoll;
+    uniform float uSpin;
+    uniform float uTime;
+    uniform float uViewHalfM;
+    uniform float uHdrScale;
+
+    out vec2  vLocalPx;
+    out float vQuadRad;
+    out float vSigC;
+    out float vAlpha;
+    out float vHaloWeight;
+    out float vIntensity;
+    out vec3  vHaloCol;
+
+    ${GLSL_COMMON}
+    ${KERR_METRIC_GLSL}
+
+    const vec2 QUAD_CORNERS[4] = vec2[4](
+      vec2(-1.0, -1.0),
+      vec2( 1.0, -1.0),
+      vec2(-1.0,  1.0),
+      vec2( 1.0,  1.0)
+    );
+
+    void cullVertex() {
+      gl_Position = vec4(2.0, 2.0, 0.0, 1.0);
+      vLocalPx = vec2(0.0);
+      vQuadRad = 1.0;
+      vSigC = 1.0;
+      vAlpha = 0.0;
+      vHaloWeight = 0.0;
+      vIntensity = 0.0;
+      vHaloCol = vec3(0.0);
+    }
+
+    // Strict cool celestial halo palette (55% silver-white, 25% ice-cyan, 14% sapphire, 6% pale amethyst; ZERO gold/green)
+    vec3 starHaloColor(float seed) {
+      if (seed < 0.55) return vec3(0.92, 0.95, 1.00);       // lunar silver-white
+      if (seed < 0.80) return vec3(0.70, 0.90, 1.00);       // glacial ice-cyan (H ~200 deg)
+      if (seed < 0.94) return vec3(0.68, 0.80, 1.00);       // starlight sapphire (H ~222 deg)
+      return vec3(0.86, 0.76, 1.00);                        // pale moon-amethyst (H ~270 deg)
+    }
+
+    void main() {
+      vec3 dBH = aStarDirImg.xyz;
+      float imgIdx = aStarDirImg.w;
+      float magU = aStarMeta.x;
+      float colSeed = aStarMeta.y;
+      float twPhase = aStarMeta.z;
+
+      // Rigid infinite celestial-sphere serene drift (~0.016 rad/s) so stars gently glide behind the BH
+      float driftYaw = uTime * 0.016;
+      float driftPitch = uTime * 0.0045;
+      float cy = cos(driftYaw), sy = sin(driftYaw);
+      vec3 d1 = vec3(cy * dBH.x - sy * dBH.y, sy * dBH.x + cy * dBH.y, dBH.z);
+      float cp = cos(driftPitch), sp = sin(driftPitch);
+      vec3 dInertial = vec3(d1.x, cp * d1.y - sp * d1.z, sp * d1.y + cp * d1.z);
+
+      // Transform star direction from BH inertial frame (e1, e2, n) to camera world (x, y, z)
+      float elev = clamp(uElev, -KERR_ELEV_MAX, KERR_ELEV_MAX);
+      float ce = cos(elev), se = sin(elev);
+      vec3 dStar = normalize(vec3(
+        dInertial.x,
+        dInertial.y * se + dInertial.z * ce,
+       -dInertial.y * ce + dInertial.z * se
+      ));
+
+      // Line-1 geometric early-out before ANY K1-Mino tracing
+      float beta = acos(clamp(-dStar.z, -1.0, 1.0));
+      float a = clamp(uSpin, 0.0, 0.998);
+      if (imgIdx < 0.5 && beta > 0.80) { cullVertex(); return; }
+      if (imgIdx > 0.5 && imgIdx < 1.5 && beta > 3.04) { cullVertex(); return; }
+      if (imgIdx > 1.5 && (a < 0.35 || beta > 2.85)) { cullVertex(); return; }
+
+      // Orthogonal tangent plane (t1, t2) at target dStar (zero lat/lon pole singularity!)
+      vec3 upRef = (abs(dStar.y) < 0.9) ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+      vec3 t1 = normalize(cross(upRef, dStar));
+      vec3 t2 = cross(dStar, t1);
+
+      float lxy = length(dStar.xy);
+      vec2 dir2 = (lxy > 1e-5) ? (dStar.xy / lxy) : vec2(1.0, 0.0);
+
+      vec2 cSh = vec2(2.38 * a * ce, 0.0);
+      float bE = 16.0;
+      float rx = mix(5.15, 4.72, a * a * ce);
+      float ry = 5.15;
+      float bCritDir = inversesqrt(sq(dir2.x / rx) + sq(dir2.y / ry));
+
+      vec2 s;
+      vec2 pushDir;
+      if (imgIdx < 0.5) {
+        float bBeta = KERR_R_CAM * tan(min(beta, 1.32));
+        float b0 = 0.5 * (bBeta + sqrt(bBeta * bBeta + 4.0 * bE * bE));
+        float wC = bE / max(b0, bE);
+        s = vec2(cSh.x * wC * 0.5, 0.0) + dir2 * b0;
+        pushDir = dir2;
+      } else if (imgIdx < 1.5) {
+        // Full rear-hemisphere (beta up to 3.04 rad) smooth initial guess free of tan(beta) singularity
+        float bBetaSec = KERR_R_CAM * beta;
+        float bWeak = 0.5 * (-bBetaSec + sqrt(bBetaSec * bBetaSec + 4.0 * bE * bE));
+        float bStrong = bCritDir + 5.2 * exp(-0.95 * (beta + 0.10));
+        float bInit = max(bWeak, bStrong);
+        s = cSh - dir2 * bInit;
+        pushDir = -dir2;
+      } else {
+        // imgIdx == 2: prograde left D-wall wrap-around (covers full y in [-4.8M, +4.8M] & x right up to -2.11M!)
+        float xWall = cSh.x - rx;
+        float depthSeed = aStarMeta.w;
+        s = vec2(xWall - 0.06 - 1.18 * depthSeed, -dir2.y * 4.4);
+        pushDir = vec2(-1.0, 0.0);
+      }
+
+      // Safe radial push-out if initial guess fell inside the Kerr shadow
+      RayResult r0 = traceKerrRay(s, elev, a);
+      for (int p = 0; p < 4; p++) {
+        if (!r0.captured) break;
+        s += pushDir * 0.35;
+        r0 = traceKerrRay(s, elev, a);
+      }
+      if (r0.captured) { cullVertex(); return; }
+
+      vec3 d0 = r0.exitDir;
+      float sweep0 = r0.totalSweep;
+      vec2 e = vec2(dot(d0, t1), dot(d0, t2));
+      float err = length(e);
+      float det3 = 1.0 / (KERR_R_CAM * KERR_R_CAM);
+
+      // Damped Levenberg-Marquardt in tangent plane (3 iters for primary, 4 for strong-field secondary/prograde)
+      int maxIters = (imgIdx < 0.5) ? 3 : 4;
+      for (int it = 0; it < 4; it++) {
+        if (it >= maxIters) break;
+        if (err < 0.0016 && it > 0) break;
+        float distC = length(s - cSh);
+        float eps = (imgIdx > 1.5) ? 0.022 : ((distC < bCritDir + 1.6) ? 0.032 : 0.085);
+
+        RayResult rxRes = traceKerrRay(s + vec2(eps, 0.0), elev, a);
+        float sgnX = 1.0;
+        if (rxRes.captured) {
+          rxRes = traceKerrRay(s - vec2(eps, 0.0), elev, a);
+          sgnX = -1.0;
+        }
+        RayResult ryRes = traceKerrRay(s + vec2(0.0, eps), elev, a);
+        float sgnY = 1.0;
+        if (ryRes.captured) {
+          ryRes = traceKerrRay(s - vec2(0.0, eps), elev, a);
+          sgnY = -1.0;
+        }
+        if (rxRes.captured || ryRes.captured) break;
+
+        vec2 ex = vec2(dot(rxRes.exitDir, t1), dot(rxRes.exitDir, t2));
+        vec2 ey = vec2(dot(ryRes.exitDir, t1), dot(ryRes.exitDir, t2));
+        float invEx = 1.0 / (sgnX * eps);
+        float invEy = 1.0 / (sgnY * eps);
+
+        vec2 j0 = (ex - e) * invEx;
+        vec2 j1 = (ey - e) * invEy;
+
+        // Exact 3D scalar triple product Jacobian for magnification
+        vec3 ddx = (rxRes.exitDir - d0) * invEx;
+        vec3 ddy = (ryRes.exitDir - d0) * invEy;
+        det3 = abs(dot(cross(ddx, ddy), d0));
+
+        if (err < 0.0016) break;
+
+        float lam = 1e-4;
+        float a00 = dot(j0, j0) + lam;
+        float a01 = dot(j0, j1);
+        float a11 = dot(j1, j1) + lam;
+        float det = a00 * a11 - a01 * a01;
+        if (abs(det) < 1e-12) break;
+
+        float g0 = -dot(j0, e);
+        float g1 = -dot(j1, e);
+        vec2 ds = vec2(a11 * g0 - a01 * g1, -a01 * g0 + a00 * g1) / det;
+        float sl = length(ds);
+        float maxStep = (imgIdx > 1.5) ? 0.90 : ((distC < bCritDir + 1.6) ? 1.2 : 2.5);
+        if (sl > maxStep) ds *= (maxStep / sl);
+
+        for (int bt = 0; bt < 2; bt++) {
+          RayResult rTry = traceKerrRay(s + ds, elev, a);
+          if (!rTry.captured) {
+            vec2 eTry = vec2(dot(rTry.exitDir, t1), dot(rTry.exitDir, t2));
+            float errTry = length(eTry);
+            if (errTry < err * 1.12) {
+              s += ds;
+              d0 = rTry.exitDir;
+              sweep0 = rTry.totalSweep;
+              e = eTry;
+              err = errTry;
+              break;
+            }
+          }
+          ds *= 0.45;
+        }
+      }
+
+      // Smooth anti-flicker convergence & exact geodesic-winding separation (NO Schwarzschild symmetry bias!)
+      float convFade = smoothstep(0.0075, 0.0018, err) * smoothstep(0.25, 0.80, dot(d0, dStar));
+      if (imgIdx > 0.5 && imgIdx < 1.5) {
+        float secOuter = smoothstep(3.04, 2.74, beta);
+        float notPrimary = smoothstep(3.10, 3.65, sweep0);
+        convFade *= secOuter * notPrimary;
+      } else if (imgIdx > 1.5) {
+        // Disjoint prograde Kerr wrap-around branch (sweep0 > 5.0 rad, covers entire left D-wall smoothly!)
+        float spinIn = smoothstep(0.35, 0.72, a) * smoothstep(2.85, 2.35, beta);
+        float wrapBranch = smoothstep(4.85, 5.45, sweep0);
+        convFade *= spinIn * wrapBranch;
+      }
+      if (convFade <= 0.002) { cullVertex(); return; }
+
+      // True gravitational lensing magnification mu with gentle filmic compression in weak tail
+      float muRaw = (1.0 / (KERR_R_CAM * KERR_R_CAM)) / max(det3, 1e-9);
+      float muClamped = min(muRaw, 12.0);
+      float causticGain;
+      if (imgIdx < 0.5) {
+        causticGain = clamp(1.0 + 0.58 * log2(1.0 + max(muClamped - 1.0, 0.0)), 0.80, 2.55);
+      } else if (imgIdx < 1.5) {
+        causticGain = clamp(pow(muClamped, 0.34) * 2.15, 0.0, 2.45);
+      } else {
+        causticGain = clamp(pow(muClamped, 0.28) * 1.85, 0.0, 1.95);
+      }
+      if (causticGain * convFade < 0.015) { cullVertex(); return; }
+
+      // Inverse roll rotation from BH screenM back to display NDC
+      vec2 pRot = s / uViewHalfM;
+      float cr = cos(uRoll), sr = sin(uRoll);
+      vec2 ndc = vec2(cr * pRot.x + sr * pRot.y, -sr * pRot.x + cr * pRot.y);
+      float aspect = uRes.x / max(uRes.y, 1.0);
+      vec2 clipCenter = vec2(ndc.x / aspect, ndc.y);
+      if (abs(clipCenter.x) > 1.25 || abs(clipCenter.y) > 1.25) { cullVertex(); return; }
+
+      // 6-magnitude power-law hierarchy (Art Director Mandate 3 + Polish 3 + Gate 7 200px scaling):
+      // Crisp Hubble pinpoint cores (0.48-1.05 CSS px full-screen; 0.45-0.84 CSS px in 200px pet mode)
+      float cssH = uRes.y / max(uDpr, 1.0);
+      float petBlend = 1.0 - smoothstep(220.0, 360.0, cssH);
+      float petHaloScale = mix(1.0, 0.40, petBlend);
+
+      // Gently thin the faintest D1 dust in 200px pet mode to eliminate cotton-ball clumping
+      if (petBlend > 0.01 && magU < 0.32) {
+        float thinFade = smoothstep(0.0, 0.32, magU);
+        convFade *= mix(1.0, thinFade, petBlend);
+        if (convFade <= 0.002) { cullVertex(); return; }
+      }
+
+      float sigC;
+      float alphaM;
+      float haloW;
+      float baseLum;
+      if (magU < 0.72) {
+        float t = magU / 0.72;
+        sigC = mix(0.48, 0.70, t);
+        alphaM = 0.0;
+        haloW = 0.0;
+        baseLum = mix(0.22, 0.56, t * t) * mix(1.0, 0.46, petBlend);
+      } else if (magU < 0.95) {
+        float t = (magU - 0.72) / 0.23;
+        sigC = mix(0.72, 0.92, t);
+        alphaM = mix(1.75, 3.05, t);
+        haloW = mix(0.62, 0.98, t);
+        baseLum = mix(0.62, 1.24, t) * mix(1.0, 0.56, petBlend);
+      } else {
+        float t = (magU - 0.95) / 0.05;
+        sigC = mix(0.92, 1.05, t);
+        alphaM = mix(3.6, 5.8, t);
+        haloW = 1.0;
+        baseLum = mix(1.45, 2.55, t) * mix(1.0, 0.62, petBlend);
+      }
+
+      // Near high-caustic Einstein ring tighten halo slightly so stars stay crystalline & never blur into white fog
+      float causticTighten = mix(1.0, 0.72, smoothstep(1.2, 6.0, muClamped));
+      alphaM *= causticTighten * petHaloScale;
+      if (imgIdx > 0.5) {
+        // Secondary & prograde n=1 Einstein-ring stars stay ultra-crisp diamond pinpoints
+        sigC = min(sigC, mix(0.88, 0.68, petBlend));
+        alphaM *= 0.68;
+      }
+      sigC = clamp(sigC * mix(1.0, 0.80, petBlend), 0.45, mix(1.05, 0.84, petBlend));
+
+      float twinkle = 0.90 + 0.10 * sin(uTime * (1.1 + colSeed * 0.9) + twPhase * TAU);
+      float quadRadCss = (alphaM > 0.1) ? max(alphaM * 4.6, sigC * 4.0) : max(sigC * 3.8, 2.6);
+      quadRadCss = clamp(quadRadCss, 2.4, 34.0);
+
+      vec2 corner = QUAD_CORNERS[gl_VertexID];
+      vec2 offsetClip = corner * (quadRadCss * uDpr) * (2.0 / max(uRes, vec2(1.0)));
+
+      gl_Position = vec4(clipCenter + offsetClip, 0.0, 1.0);
+      vLocalPx = corner * quadRadCss;
+      vQuadRad = quadRadCss;
+      vSigC = sigC;
+      vAlpha = alphaM;
+      vHaloWeight = haloW;
+      vIntensity = baseLum * causticGain * convFade * twinkle * uHdrScale;
+      vHaloCol = starHaloColor(colSeed);
+    }`;
+
+    const STAR_FS = `#version 300 es
+    precision highp float;
+    in vec2  vLocalPx;
+    in float vQuadRad;
+    in float vSigC;
+    in float vAlpha;
+    in float vHaloWeight;
+    in float vIntensity;
+    in vec3  vHaloCol;
+    out vec4 fragColor;
+
+    void main() {
+      float r2 = dot(vLocalPx, vLocalPx);
+      float r = sqrt(r2);
+      if (r >= vQuadRad) discard;
+
+      // Smooth radial window so quad boundaries are 100% invisible
+      float edgeFade = 1.0 - smoothstep(vQuadRad * 0.76, vQuadRad, r);
+
+      // Strictly isotropic circular dual-component Moffat optical PSF (ZERO stretching!)
+      float core = exp(-0.5 * r2 / max(vSigC * vSigC, 0.04));
+      float halo = (vAlpha > 0.1) ? pow(1.0 + r2 / (vAlpha * vAlpha), -2.42) : 0.0;
+
+      // Core-halo chromatic separation: incandescent cool-white pinpoint core + low-sat cool spectral halo
+      vec3 coreCol = vec3(0.97, 0.99, 1.00) * (0.72 * core);
+      vec3 haloCol = vHaloCol * (0.28 * vHaloWeight * halo);
+      vec3 col = (coreCol + haloCol) * vIntensity * edgeFade;
+      fragColor = vec4(col, 0.0);
+    }`;
+
+    // Pass 3: Post-Additive Linear HDR -> ACES Filmic Tonemap + Abyssal Shadow Composite + Optional Ruler
+    const TONEMAP_FS = `#version 300 es
+    precision highp float;
+    in vec2 vUv;
+    out vec4 fragColor;
+
+    uniform sampler2D uHdrTex;
+    uniform float uHdrInvScale;
+    uniform vec2  uRes;
+    uniform float uRoll;
+    uniform float uRuler;
+    uniform float uLightBg;
+    uniform vec2  uEdgeTheory;
+    uniform float uViewHalfM;
+
+    ${GLSL_COMMON}
+
+    vec2 uvToScreenM(vec2 uv) {
+      float aspect = uRes.x / max(uRes.y, 1.0);
+      vec2 ndc = (uv - 0.5) * vec2(aspect, 1.0) * 2.0;
+      float c = cos(uRoll), s = sin(uRoll);
+      vec2 pRot = vec2(c * ndc.x - s * ndc.y, s * ndc.x + c * ndc.y);
+      return pRot * uViewHalfM;
+    }
+
+    vec4 overlayRuler(vec4 base, vec2 screenM) {
+      if (uRuler < 0.5) return base;
+      float pxM = (2.0 * uViewHalfM) / max(uRes.y, 1.0);
+      float xAxis = 1.0 - smoothstep(0.45 * pxM, 1.25 * pxM, abs(screenM.y));
+      float yAxis = 1.0 - smoothstep(0.45 * pxM, 1.25 * pxM, abs(screenM.x));
+      float tickX = (1.0 - smoothstep(0.45 * pxM, 1.25 * pxM, abs(fract(screenM.x + 0.5) - 0.5)))
+                  * step(abs(screenM.y), 0.35);
+      float tick5X = (1.0 - smoothstep(0.50 * pxM, 1.35 * pxM, abs(fract(screenM.x * 0.2 + 0.5) - 0.5) * 5.0))
+                   * step(abs(screenM.y), 0.72);
+      float edgeL = (1.0 - smoothstep(0.55 * pxM, 1.45 * pxM, abs(screenM.x - uEdgeTheory.x)))
+                  * step(abs(screenM.y), 7.5);
+      float edgeR = (1.0 - smoothstep(0.55 * pxM, 1.45 * pxM, abs(screenM.x - uEdgeTheory.y)))
+                  * step(abs(screenM.y), 7.5);
+
+      float aR = clamp(max(max(max(xAxis, yAxis) * 0.28, max(tickX * 0.35, tick5X * 0.55)), max(edgeL, edgeR) * 0.72), 0.0, 0.78);
+      if (aR <= 1e-4) return base;
+      vec3 rCol = (uLightBg > 0.5) ? vec3(0.169, 0.259, 0.408) : vec3(0.58, 0.76, 0.96);
+      return vec4(rCol * aR + base.rgb * (1.0 - aR), 1.0);
+    }
+
+    void main() {
+      vec4 hdr = texture(uHdrTex, vUv);
+      float capMask = clamp(hdr.a, 0.0, 1.0);
+      vec3 starLin = hdr.rgb * uHdrInvScale;
+
+      // Subtle camera-sensor bloom lip outside shadow while keeping Tier 0 #020306 abyssal core strictly deep black
+      vec3 starMapped = acesFilm(starLin * 1.15);
+      vec3 bgCol = mix(vec3(0.016, 0.024, 0.043), vec3(0.008, 0.012, 0.024), capMask);
+      vec3 rgb = bgCol + starMapped * mix(1.0, 0.12, capMask);
+      vec4 outCol = overlayRuler(vec4(rgb, 1.0), uvToScreenM(vUv));
+      fragColor = outCol;
+    }`;
+
+    // Deterministic seeded PRNG for reproducible Fibonacci + blue-noise 4pi starfield
+    function mulberry32(seed) {
+      let t = seed >>> 0;
+      return () => {
+        t = (t + 0x6D2B79F5) >>> 0;
+        let r = Math.imul(t ^ (t >>> 15), 1 | t);
+        r ^= r + Math.imul(r ^ (r >>> 7), 61 | r);
+        return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function buildFibonacciStarBuffers(numStars = 2800) {
+      const rng = mulberry32(20261227);
+      // 2,800 primary + 2,800 secondary (full rear hemisphere) + 1,400 prograde n=1 D-wall wrap-around = 7,000 instances
+      const progradeCount = numStars >> 1;
+      const totalInst = numStars * 2 + progradeCount;
+      const dirImg = new Float32Array(totalInst * 4);
+      const meta = new Float32Array(totalInst * 4);
+      const ga = Math.PI * (3.0 - Math.sqrt(5.0));
+
+      let ptr = 0;
+      for (let i = 0; i < numStars; i++) {
+        // Fibonacci sphere with subtle blue-noise jitter so there is zero spiral aliasing
+        const y0 = 1.0 - (2.0 * (i + 0.5)) / numStars;
+        const th0 = ga * i;
+        const y = Math.max(-0.9995, Math.min(0.9995, y0 + (rng() - 0.5) * (1.5 / numStars)));
+        const th = th0 + (rng() - 0.5) * 0.09;
+        const r = Math.sqrt(Math.max(0.0, 1.0 - y * y));
+        const dx = Math.cos(th) * r;
+        const dy = y;
+        const dz = Math.sin(th) * r;
+
+        const magRank = rng();
+        const colSeed = rng();
+        const twPhase = rng();
+        const depthLayer = rng();
+
+        const imgs = (i % 2 === 0) ? 3 : 2;
+        for (let img = 0; img < imgs; img++) {
+          const idx = ptr * 4;
+          dirImg[idx]     = dx;
+          dirImg[idx + 1] = dy;
+          dirImg[idx + 2] = dz;
+          dirImg[idx + 3] = img;
+
+          meta[idx]     = magRank;
+          meta[idx + 1] = colSeed;
+          meta[idx + 2] = twPhase;
+          meta[idx + 3] = depthLayer;
+          ptr++;
+        }
+      }
+      return { totalInst: ptr, dirImg, meta };
+    }
 
     // Exact asymptotic Bardeen critical-curve left/right edges at equatorial view (for optional ruler display)
     function computeBardeenEquatorialEdges(a) {
@@ -437,6 +826,9 @@
     try {
       const gl = createWebGL2Context(canvas);
       const prog = compileProgram(gl, FULLSCREEN_QUAD_VS, FS);
+      const starProg = compileProgram(gl, STAR_VS, STAR_FS);
+      const tonemapProg = compileProgram(gl, FULLSCREEN_QUAD_VS, TONEMAP_FS);
+
       const u = {
         res: gl.getUniformLocation(prog, 'uRes'),
         elev: gl.getUniformLocation(prog, 'uElev'),
@@ -449,8 +841,71 @@
         edgeTheory: gl.getUniformLocation(prog, 'uEdgeTheory'),
         viewHalfM: gl.getUniformLocation(prog, 'uViewHalfM'),
       };
-      const vao = gl.createVertexArray();
-      gl.bindVertexArray(vao);
+      const uStar = {
+        res: gl.getUniformLocation(starProg, 'uRes'),
+        dpr: gl.getUniformLocation(starProg, 'uDpr'),
+        elev: gl.getUniformLocation(starProg, 'uElev'),
+        roll: gl.getUniformLocation(starProg, 'uRoll'),
+        spin: gl.getUniformLocation(starProg, 'uSpin'),
+        time: gl.getUniformLocation(starProg, 'uTime'),
+        viewHalfM: gl.getUniformLocation(starProg, 'uViewHalfM'),
+        hdrScale: gl.getUniformLocation(starProg, 'uHdrScale'),
+      };
+      const uTone = {
+        hdrTex: gl.getUniformLocation(tonemapProg, 'uHdrTex'),
+        hdrInvScale: gl.getUniformLocation(tonemapProg, 'uHdrInvScale'),
+        res: gl.getUniformLocation(tonemapProg, 'uRes'),
+        roll: gl.getUniformLocation(tonemapProg, 'uRoll'),
+        ruler: gl.getUniformLocation(tonemapProg, 'uRuler'),
+        lightBg: gl.getUniformLocation(tonemapProg, 'uLightBg'),
+        edgeTheory: gl.getUniformLocation(tonemapProg, 'uEdgeTheory'),
+        viewHalfM: gl.getUniformLocation(tonemapProg, 'uViewHalfM'),
+      };
+
+      const quadVao = gl.createVertexArray();
+
+      // Build Instanced Billboard Star VAO (2,400 Fibonacci stars -> 6,000 primary + rear-hemisphere secondary + prograde wrap instances)
+      const { totalInst: STAR_INSTANCES, dirImg: starDirData, meta: starMetaData } = buildFibonacciStarBuffers(2400);
+      const starVao = gl.createVertexArray();
+      gl.bindVertexArray(starVao);
+      const starDirBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, starDirBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, starDirData, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
+      gl.vertexAttribDivisor(0, 1);
+
+      const starMetaBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, starMetaBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, starMetaData, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(1);
+      gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 0, 0);
+      gl.vertexAttribDivisor(1, 1);
+      gl.bindVertexArray(quadVao);
+
+      // Linear HDR offscreen FBO for post-additive ACES filmic tonemapping in Point-Star mode
+      const hasFloatFbo = Boolean(gl.getExtension('EXT_color_buffer_float'));
+      const hdrFbo = gl.createFramebuffer();
+      const hdrTex = gl.createTexture();
+      let hdrW = 0, hdrH = 0;
+      const ensureHdrFbo = (w, h) => {
+        if (hdrW === w && hdrH === h) return;
+        hdrW = w; hdrH = h;
+        gl.bindTexture(gl.TEXTURE_2D, hdrTex);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        if (hasFloatFbo) {
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+        } else {
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, hdrFbo);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, hdrTex, 0);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      };
+      const tStart = performance.now();
 
       const slSpin = document.getElementById('slSpin');
       const valSpin = document.getElementById('valSpin');
@@ -537,19 +992,34 @@
         const ruler = opts.ruler ?? state.ruler;
         const probeMode = opts.probeMode ?? 0;
         const viewHalfM = opts.viewHalfM ?? CONTRACT.kerr.defaultViewHalfRadiusM;
-        const { w, h } = opts.size || resizeCanvas(canvas, 1.75);
+        const timeSec = opts.timeSec ?? ((performance.now() - tStart) * 0.001);
+        const sized = opts.size ? { w: opts.size.w, h: opts.size.h, dpr: 1.0 } : resizeCanvas(canvas, 1.75);
+        const { w, h, dpr } = sized;
         if (opts.size && (canvas.width !== w || canvas.height !== h)) {
           canvas.width = w;
           canvas.height = h;
         }
         const [eL, eR] = computeBardeenEquatorialEdges(spin);
+        const elevRad = elevDeg * Math.PI / 180;
+        const rollRad = rollDeg * Math.PI / 180;
+
+        const useStarPipeline = (viewMode === 1 && probeMode === 0);
+        if (useStarPipeline) {
+          ensureHdrFbo(w, h);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, hdrFbo);
+        } else {
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        }
+
         gl.viewport(0, 0, w, h);
+        gl.disable(gl.BLEND);
         gl.clearColor(0, 0, 0, 0);
         gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.bindVertexArray(quadVao);
         gl.useProgram(prog);
         gl.uniform2f(u.res, w, h);
-        gl.uniform1f(u.elev, elevDeg * Math.PI / 180);
-        gl.uniform1f(u.roll, rollDeg * Math.PI / 180);
+        gl.uniform1f(u.elev, elevRad);
+        gl.uniform1f(u.roll, rollRad);
         gl.uniform1f(u.spin, spin);
         gl.uniform1i(u.viewMode, viewMode);
         gl.uniform1f(u.ruler, ruler ? 1.0 : 0.0);
@@ -558,6 +1028,43 @@
         gl.uniform2f(u.edgeTheory, eL, eR);
         gl.uniform1f(u.viewHalfM, viewHalfM);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+        if (useStarPipeline) {
+          // Pass 2: Independent Kerr Point-Source Lensing (Instanced Billboard Quads, additive HDR)
+          const hdrScale = hasFloatFbo ? 1.0 : 0.35;
+          gl.enable(gl.BLEND);
+          gl.blendEquation(gl.FUNC_ADD);
+          gl.blendFunc(gl.ONE, gl.ONE);
+          gl.bindVertexArray(starVao);
+          gl.useProgram(starProg);
+          gl.uniform2f(uStar.res, w, h);
+          gl.uniform1f(uStar.dpr, dpr);
+          gl.uniform1f(uStar.elev, elevRad);
+          gl.uniform1f(uStar.roll, rollRad);
+          gl.uniform1f(uStar.spin, spin);
+          gl.uniform1f(uStar.time, timeSec);
+          gl.uniform1f(uStar.viewHalfM, viewHalfM);
+          gl.uniform1f(uStar.hdrScale, hdrScale);
+          gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, STAR_INSTANCES);
+
+          // Pass 3: Post-Additive Linear HDR -> ACES Filmic Tonemap + Abyssal Shadow Composite
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          gl.disable(gl.BLEND);
+          gl.viewport(0, 0, w, h);
+          gl.bindVertexArray(quadVao);
+          gl.useProgram(tonemapProg);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, hdrTex);
+          gl.uniform1i(uTone.hdrTex, 0);
+          gl.uniform1f(uTone.hdrInvScale, 1.0 / hdrScale);
+          gl.uniform2f(uTone.res, w, h);
+          gl.uniform1f(uTone.roll, rollRad);
+          gl.uniform1f(uTone.ruler, ruler ? 1.0 : 0.0);
+          gl.uniform1f(uTone.lightBg, state.bgId === 'light' ? 1.0 : 0.0);
+          gl.uniform2f(uTone.edgeTheory, eL, eR);
+          gl.uniform1f(uTone.viewHalfM, viewHalfM);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        }
         return { w, h };
       }
 
