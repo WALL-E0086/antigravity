@@ -1,9 +1,9 @@
-# Session Log — Event Horizon（视界）
+# Session Log — Event Horizon（视界 / 黑昼）
+
+## 2026-12-30（Windows 台式机 · 黑昼-主项目）
+- **事故定位与止损**：排查 3 个并行子对话（A/C/D）全部报错 `stream idle timeout (5m0s)` 根因——3 个旧对话均连续运行至 248–291 步且内联几十张高清截图从未压缩，导致连 `/compact` 本身也被 5 分钟流式超时锁死。
+- **无损换壳重生**：直接从 3 个旧对话日志末尾纯文本 + 磁盘现状提取精准状态，生成 `.ai_memory/HANDOFF_SUBA.md`、`HANDOFF_SUBC.md`、`HANDOFF_SUBD.md`，并将「80 步 / 6 图预警 + `medium` 默认审图 + 禁止多长对话并发」写入 `docs/00_INDEX_AND_GOVERNANCE.md` 第 6 节。
+- **下一步**：弃用 3 个死锁旧对话，按交接单逐个开轻量新对话秒速收口（优先 5 分钟收尾子项目 A 解锁子项目 B）。
 
 ## 2026-12-27（Windows 台式机）
-- **核心进展**：
-  1. 完成 V12-3 / V12-4 迭代复盘，直面并彻底定位历史返工根因（`s=0` 零厚度 2D 平面导致星尘/金粉成贴纸；史瓦西底层硬叠 2D 圆环导致“假克尔日食”；多套视觉元素堆砌破坏「得意忘形」）。
-  2. 产出完整 `docs/`（00–05）唯一真相源知识库，并首次实战启用 `science-advisor` 与 `bh-art-director` 独立冷眼审计，合入 K1-Mino 真克尔算法（`M=1, r_cam=64M, a=0.985`）、盘内禁金/禁绿、Zone B `≥90%` 净空合一、Zone C 珍珠冰虹及 8 项验收闸门（含 `200px` 桌宠与三档底色 Alpha）。
-  3. 搭建并浏览器实测通过 `stage1_blackhole_sandbox/modular/` 主控台与 A / B / C 三个独立子项目实验室骨架（零 npm 构建，0 报错）。
-  4. 初始化 `.ai_memory/` 记忆胶囊并对接极空间私有 Gitea（`event-horizon-blackhole`）跨设备同步。
-- **下步入口**：新开干净对话并行推进「子项目 A（K1-Mino 克尔核）」「子项目 C（外围可视化）」与「阶段 2 黑洞娘角色设计」；子项目 B 待子项目 A 验收后无缝接棒。
+- 完成 V12-3 / V12-4 复盘，建立 `docs/`（00–05）双顾问签字宪法、搭建 `modular/` 三子项目骨架，并推送至极空间私有 Gitea（`event-horizon-blackhole`）；子项目 A 提交 K1-Mino 核心（`fd0beb1`）。
