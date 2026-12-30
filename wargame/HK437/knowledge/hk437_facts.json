@@ -1,0 +1,193 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-19",
+  "project": "HK437 (.300 BLK 9\") FDM 3D-Printable Replica + TM MWS GBB",
+  "baseline": {
+    "file": "Rifle1219.blend",
+    "object_count": 102,
+    "unit_scale": "1.0 = meters (report all engineering dims in mm)",
+    "axes": {
+      "+X": "muzzle",
+      "-X": "buttstock",
+      "+Y": "left side",
+      "-Y": "right side (ejection port & folded stock)",
+      "+Z": "up",
+      "-Z": "down"
+    },
+    "note": "Ignore extra side-by-side parked copies outside the main rifle body (e.g., 437.012 parked at Y=[521.66, 562.91] and 437.011 parked at Z=[-139.73, -108.16])."
+  },
+  "key_axes_mm": {
+    "Y_BAR": 0.164,
+    "Z_BAR": 9.191,
+    "Z_CH": 34.500,
+    "stock_hinge_Stock_004": {
+      "x_mm": 95.88,
+      "y_mm": -20.12,
+      "z_mm": [-4.45, 19.38],
+      "center_mm": [95.88, -20.12, 7.46],
+      "measured_pin_tilt_deg_x": 7.16,
+      "measured_pin_tilt_deg_y": -0.10,
+      "measured_pin_dir": [0.124560, -0.001736, 0.992211],
+      "fold_rule": "CRITICAL: Stock.004 pin in Rifle1219.blend is NOT vertical! Real pin tilts +7.16 deg in +X (StockUp pitch=-20.2 deg, Ring drops to Z=[-26.7,-17.5] hitting 437.028). At tilt=+3.00 deg (pitch=-10.9 deg), Ring aligns with 437.001 eagle beak (Z=[-2.7,+3.1])."
+    }
+  },
+  "fdm_clearances_mm": {
+    "iso60_thread_per_side": "0.20-0.25 (bumped from 0.10 after real FDM print bound on suppressor/muzzle!)",
+    "sliding_or_slot_per_side": "0.20-0.25",
+    "alock_60deg_lug_per_side": "0.25-0.30 (bumped from 0.15 after real FDM print bound!)",
+    "min_structural_wall": 2.0,
+    "min_slot_divider_wall": 1.2,
+    "min_bolt_boss_wall": 2.0
+  },
+  "blender_env": {
+    "windows_exe": "E:\\blender\\blender.exe",
+    "version": "5.3.0",
+    "remote_gitea": "http://192.168.50.172:3000/yuhao/HK437.git"
+  },
+  "active_parts_map": {
+    "437.009": {
+      "role": "Upper receiver (ACTIVE main body)",
+      "nm_baseline": 36,
+      "island_count": 9,
+      "main_shell_island_note": "Outer shell F=3084, nm=36; internal rail bars sit on separate loose islands. ALWAYS use hk437_lib.apply_bool_per_island() and do_rd=False!",
+      "bbox_mm": { "x": [81.95, 508.27], "y": [-23.6, 19.09], "z": [-17.35, 52.68] },
+      "ejection_port_opening_mm": { "x": [241, 323], "z": [6, 18], "side": "-Y" },
+      "uniform_right_wall_x234_to_266": [
+        [18.2, -18.56],
+        [18.5, -18.50],
+        [19.0, -18.38],
+        [20.0, -18.00],
+        [21.0, -17.61],
+        [22.0, -17.14],
+        [23.0, -16.47],
+        [23.5, -16.08]
+      ]
+    },
+    "437.028": {
+      "role": "Lower receiver (ACTIVE main body in Rifle1219.blend)",
+      "nm_baseline": 23,
+      "bbox_mm": { "x": [95.75, 362.72], "y": [-20.46, 20.79], "z": [-76.41, 7.31] }
+    },
+    "437.012": {
+      "role": "PARKED copy of lower receiver (DO NOT confuse with 437.028!)",
+      "bbox_mm": { "x": [96.8, 363.77], "y": [521.66, 562.91], "z": [-76.41, 7.31] }
+    },
+    "437.027": {
+      "role": "Front receiver lug / handguard mount (ACTIVE main body)",
+      "nm_baseline": 0,
+      "bbox_mm": { "x": [346.84, 386.76], "y": [-16.96, 17.28], "z": [-23.7, -0.97] }
+    },
+    "437.011": {
+      "role": "PARKED part outside main rifle body (DO NOT confuse with 437.027!)",
+      "bbox_mm": { "x": [137.99, 148.88], "y": [-12.44, 12.76], "z": [-139.73, -108.16] }
+    },
+    "437.010": {
+      "role": "Handguard",
+      "nm_baseline": 0,
+      "bbox_mm": { "x": [381.14, 559.71], "y": [-18.76, 19.09], "z": [-23.7, 52.68] }
+    },
+    "437.001": {
+      "role": "Right-side brass deflector / shell deflector block behind ejection port",
+      "nm_baseline": 4,
+      "bbox_mm": { "x": [226.7, 246.83], "y": [-24.63, -15.76], "z": [-5.07, 18.1] }
+    },
+    "437.002": {
+      "role": "Action / recoil guide rod assembly (corridor Z=[41.18, 44.64], front face X=399.59)",
+      "nm_baseline": 0,
+      "bbox_mm": { "x": [237.01, 458.42], "y": [-13.35, 11.04], "z": [2.54, 45.38] }
+    },
+    "01_HK437_Barrel_Stepped_mm": {
+      "role": "Stepped outer barrel",
+      "nm_baseline": 0,
+      "bbox_mm": { "x": [342.36, 565.1], "y": [-9.94, 10.26], "z": [-0.91, 19.29] }
+    },
+    "HK437-3DPrint.004": { "role": "MWS Nozzle", "nm_baseline": 0 },
+    "HK437-3DPrint.008": { "role": "MWS Hop-Up (upper clearance still pending)", "nm_baseline": 0 },
+    "HK437-3DPrint.009": {
+      "role": "MWS Chamber Base (DO NOT modify; keep drop-in metal compatible!)",
+      "nm_baseline": 0,
+      "bbox_mm": { "x": [317.38, 343.78], "y": [-13.28, 13.62], "z": [-5.06, 21.95] }
+    },
+    "HK437-3DPrint.011": {
+      "role": "MWS Hop-Up + Inner Barrel (DO NOT modify)",
+      "nm_baseline": 302,
+      "bbox_mm": { "x": [315.71, 450.53], "y": [-6.83, 7.17], "z": [2.19, 22.92] }
+    },
+    "HK437-3DPrint.017": { "role": "MWS Bolt Carrier (DO NOT chop or delete)", "nm_baseline": 447 },
+    "Ring": {
+      "role": "Folding stock sling/catch D-ring loop (target for stock catch!)",
+      "nm_baseline": 0,
+      "folded_180_catch_loop_mm": {
+        "x_outer": [237.6, 263.3],
+        "y_outer": [-32.0, -19.9],
+        "z_loop": [14.9, 18.0],
+        "inner_apex_bar_at_x256": { "y": [-22.8, -19.94], "z": [14.9, 18.0] },
+        "d_hole_at_y_minus25_5": { "x": [252.5, 258.5], "y": [-28.8, -23.2] }
+      }
+    },
+    "StockUp": {
+      "role": "Folded stock upper cheek/body (closest -Y face in X=[230..264], Z=[18.5..23.5] is -26.18mm; slot at Z=25.5..30.0 is NOT aligned with 437.001!)",
+      "nm_baseline": 0
+    },
+    "StockFB": {
+      "role": "Folded stock lower/rear body (closest -Y face in X=[230..264], Z=[18.5..23.5] is -26.19mm)",
+      "nm_baseline": 16
+    }
+  },
+  "completed_exports": [
+    {
+      "name": "front_lug_mount_v1",
+      "script": "scripts/build_front_lug_mount.py",
+      "outputs": "exports/front_lug_mount_v1/HK437_FrontLugMount_v2_Kit.{blend,3mf}",
+      "status": "verified"
+    },
+    {
+      "name": "grip_mount_v1",
+      "script": "scripts/build_grip_mount_and_cap.py",
+      "outputs": "exports/grip_mount_v1/",
+      "status": "verified"
+    },
+    {
+      "name": "charging_handle_v2",
+      "script": "scripts/build_charging_handle_v2.py",
+      "outputs": "exports/charging_handle_v2/HK437_ChargingHandle_v2_Authentic_Kit.{blend,3mf}",
+      "status": "needs_v3_fdm_fix",
+      "note": "Rebuilt from assets/charging_handle_originals/{HK437Bolt1.stl,HK437BoltHandle.stl}. Known v2 bugs for v3: CH_08 Tang 20 top torsion-spring groove (DY_PIV-2.60..-1.70) sits 0.05mm from Langloch 33 (DY_PIV+-1.65) and 0.40mm from outer edge (shatters on FDM!). Verify torsion-spring auto-return into 437.003/437.004 vertical catch notch and keep all slot walls >=1.2mm."
+    },
+    {
+      "name": "barrel_trunnion_mws_v1",
+      "script": "scripts/build_barrel_trunnion_mws.py",
+      "outputs": "exports/barrel_trunnion_mws_v1/HK437_BarrelTrunnion_MWS_v1_Kit.{blend,3mf}",
+      "status": "verified_with_minor_note",
+      "note": "DE102017002242A1 127/23/183 + M20x1/M23x1 RH threads. Open polish: 04_MWS_Chamber_LockBlock 12-o'clock bridge ~1.31mm is too thin for FDM; propose twin thick clamp ears 04L/04R if user asks."
+    },
+    {
+      "name": "stock_hook_scar_v1",
+      "script": "scripts/build_stock_hook_scar.py",
+      "outputs": "exports/stock_hook_scar_v1/HK437_StockHook_SCAR_v1_Kit.{blend,3mf}",
+      "status": "mechanically_verified_visual_rejected",
+      "note": "User rejected appearance: '这个东西感觉也不对，外观还原是最重要的'. Next attempt MUST prioritize authentic HK437 visual silhouette!"
+    },
+    {
+      "name": "stock_catch_beak_v2",
+      "script": "scripts/build_stock_catch_beak.py",
+      "outputs": "exports/stock_catch_beak_v2/HK437_StockCatch_EagleBeak_v2_Kit.{blend,3mf}",
+      "status": "verified_awaiting_user_review",
+      "note": "Preserves 437.001 eagle-beak contour (repaired nm=4->0) + hidden sloped SCAR cantilever snap-hook tucked under ejection port (Z=[2.1..4.7]mm, 0 protrusion above Z=6). Verified against Ring at Stock.004 tilt=+3.00 deg (1.38mm catch depth, PETG 19.8 MPa, delta overlap=0). Note: raw Rifle1219.blend Stock.004 tilts +7.16 deg."
+    },
+    {
+      "name": "sights_and_mlok_sling_v1",
+      "script": "scripts/build_sights_and_mlok_sling.py",
+      "outputs": "exports/sights_and_mlok_sling_v1/HK437_Sights_MLOK_Sling_v1_Kit.{blend,3mf}",
+      "status": "verified_awaiting_user_review",
+      "note": "Extracted from HK437-3DPrint.blend & transformed 1:1 into Rifle1219.blend (+X muzzle, +Y left, +Z up; 20 parts all nm=0, 0 BVH overlap, 1.68MB .blend / 1.05MB mm .3mf). M-LOK sling loop: Magpul US9239210B2 90deg cammed T-nuts + recoil lugs + true ISO M4x0.7 screws. Front & rear 45deg offset ERA-TAC/Recknagel BUIS: NO added bosses or exposed hex nuts — dual M3x0.5 cross-bolts (10.00mm pitch, Z=51.88mm) thread directly into blind tapped M3x0.5 internal threads (Y=[-12.10,-8.62], 7.0 pitches) carved inside the smooth original 45deg Base_Main body + hidden spring-plunger 2-pos (0deg/90deg) V-notch detent + short Ø3.6mm pivot pin."
+    }
+  ],
+  "open_items": [
+    "Charging handle v3 (HIGH PRIORITY): fix CH_08 Tang 20 0.05mm thin wall between Langloch 33 (DY_PIV+-1.65) and top torsion-spring slide groove (DY_PIV-2.60..-1.70) — enforce >=1.2mm slot divider wall / >=2.0mm structural wall; verify real HK437/DE102018001984A1 auto-return spring mechanism folding lever back to 0 deg into 437.003/437.004 vertical catch notch.",
+    "Suppressor / muzzle thread clearance update: bump future/rebuilt ISO 60 deg threads (e.g., M14x1, M20x1, M23x1) to +0.20..+0.25mm per side and A-LOCK lugs to +0.25..+0.30mm per side.",
+    "Stock catch v2 user review & decide whether to update Rifle1219.blend Stock.004 tilt (+7.16 deg -> +3.00 deg) or verify real print fit.",
+    "04_MWS_Chamber_LockBlock (barrel_trunnion_mws_v1): replace thin 1.31mm 12-o'clock bridge with thick twin clamp ears 04L/04R when user requests.",
+    "MWS internal linkage: 437.002 <-> HK437-3DPrint.017 bolt & HK437-3DPrint.008 Hop-Up clearance (later phase)."
+  ]
+}

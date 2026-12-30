@@ -1,0 +1,51 @@
+# Python / Node / OS / Editor
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+node_modules/
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Secrets, Env & Local Databases (Strict Security Baseline)
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.sqlite3
+*.db
+
+# Reference Documents & Personal / Business Files (Never Commit)
+*.pdf
+*.docx
+*.doc
+*.xlsx
+*.eml
+*.msg
+
+# Large Binary Archives, Full-Rifle .blend Scenes & Raw Scan Meshes
+# (Keep heavy >50MB baseline scenes on local disk / ZSpace NAS file share;
+#  track lightweight parametric scripts/ + per-part exports/*.stl in Git!)
+*.zip
+*.7z
+*.rar
+*.blend
+!exports/**/*.blend
+*.blend1
+*.blend2
+*.obj
+*.mtl
+*.png
+*.jpg
+*.jpeg
+*.gif
+Rifle-new.stl
+mws&xiajixia.stl
+surface.stl
+未命名.stl
+3D打印/
+HK437_Handguard_ALock60_Suppressor_FullSet.glb

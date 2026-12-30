@@ -4,22 +4,16 @@
 
 ## 目录结构
 
-| 一级目录 | 项目说明 | 状态 |
+| 目录 | 项目说明 | 状态 |
 | --- | --- | --- |
-| `event-horizon-blackhole/` | Event Horizon（视界 / 黑昼）· 真 3D 克尔黑洞引擎、外围信息可视化与黑洞娘角色设计（内部含 `docs/`、`.ai_memory/`、`stage1_blackhole_sandbox/modular/{subA,subB,subC,shared}`、`stage2_concept/`） | 子项目 A 已封版，子项目 B 已解锁，C/D 推进中 |
-| `437/` *(待迁入)* | 独立项目 437 | 待并入 |
+| `event-horizon-blackhole/` | Event Horizon（视界 / 黑昼）· 真 3D 克尔黑洞引擎、外围信息可视化与黑洞娘角色设计（含 `docs/`、`.ai_memory/`、`stage1_blackhole_sandbox/modular/{subA,subB,subC,shared}`、`stage2_concept/`） | 子项目 A 已封版，子项目 B 已解锁，C/D 推进中 |
+| `wargame/HK437/` | HK437 3D 打印 / MWS 联动与改装工程（含参数化脚本、零件导出、知识库与 `.ai_memory/`；>50MB 重型整枪底模存极空间冷备份盘） | 已收编双推 |
+| `gamelive/siwanggeqian/` | 死亡搁浅 Odradek 探测仪灯工程（含复现脚本、当前与历代 `.blend`、渲染图与 `.ai_memory/`；第三方 `.zip` 参考包存极空间冷备份盘） | 已收编双推 |
+| `gamelive/car-cheyi/` | 车衣 / 衍生项目占位 | 占位就绪 |
+| `gamelive/maliao/` | 马里奥升降项目占位 | 占位就绪 |
 
-## 跨设备同步（Windows ↔ MacBook Air）
+## 傻瓜式跨设备同步（Windows ↔ MacBook Air）
 
-1. **新电脑首次克隆（只需一次）**：
-   ```bash
-   git clone https://github.com/WALL-E0086/antigravity.git
-   cd antigravity
-   ```
-2. **开启极空间 + GitHub 一键双推**（在家里极空间 `http://192.168.50.172:3000` 建好同名私有空仓 `antigravity` 后执行一次）：
-   ```bash
-   git remote set-url --add --push origin https://github.com/WALL-E0086/antigravity.git
-   git remote set-url --add --push origin http://192.168.50.172:3000/yuhao/antigravity.git
-   ```
-   之后每次说 **“存档”**，一条 `git push` 自动双推 GitHub + 极空间；换电脑打开项目说 **“继续”** 即可自动拉取续接。
-3. **云端对话框同步**：在 Antigravity 中可将本私有仓库接入 **Remote Agents**，或在主台式机开启 **Remote Control**，跨设备直接查看与续接同一对话框。
+- **离开当前电脑前**：直接说 **“存档”**（自动更新记忆胶囊、安全审计并双推极空间 + GitHub）。
+- **换到另一台电脑**：直接说 **“继续”**（自动拉取最新代码并读取 `.ai_memory/HANDOFF.md` 接棒）。
+- **收编新项目**：在对应项目里说 **“收进 antigravity 总仓”** 或告知本地路径由脚本一键并入。

@@ -1,0 +1,16 @@
+# Enforce LF line endings for cross-platform Windows <-> macOS compatibility
+*.sh   text eol=lf
+*.py   text eol=lf
+*.md   text eol=lf
+*.json text eol=lf
+*.yml  text eol=lf
+*.yaml text eol=lf
+.gitignore     text eol=lf
+.gitattributes text eol=lf
+
+# Treat 3D meshes as binary
+*.stl binary
+*.3mf binary
+*.blend binary
+*.glb binary
+*.gltf text eol=lf
