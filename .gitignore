@@ -1,0 +1,32 @@
+# Secrets, credentials & local environments
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.sqlite3
+*.db
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Language & build artifacts
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+dist/
+build/
+
+# Large media & excluded raw visual references
+*.mp4
+*.mov
+*.gif
+**/BH-PF1.jpg
+**/nikke*
+**/wifu/
