@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Event Horizon · 模块化主工程总控台</title>
+  <style>
+    :root { --bg:#04060b; --card:#0b1020; --line:rgba(205,222,255,0.14); --txt:#eef3ff; --muted:#95a4c8; --hi:#b8dcff; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { background:var(--bg); color:var(--txt); font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; padding:32px 24px 56px; max-width:1080px; margin:0 auto; }
+    h1 { font-size:24px; font-weight:600; letter-spacing:0.04em; margin-bottom:6px; }
+    .sub { color:var(--muted); margin-bottom:24px; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:16px; margin-bottom:28px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px; display:flex; flex-direction:column; gap:10px; }
+    .tag { display:inline-block; width:fit-content; font-size:11px; padding:2px 8px; border-radius:99px; border:1px solid rgba(184,220,255,0.28); color:var(--hi); }
+    .card h2 { font-size:16px; }
+    .card p { color:var(--muted); font-size:13px; flex:1; }
+    .btn { display:inline-flex; align-items:center; justify-content:center; padding:9px 14px; border-radius:10px; border:1px solid rgba(184,220,255,0.32); color:var(--txt); text-decoration:none; background:rgba(130,175,255,0.10); font-size:13px; transition:0.15s; }
+    .btn:hover { background:rgba(130,175,255,0.22); }
+    .panel { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px 20px; margin-bottom:16px; }
+    .panel h3 { font-size:14px; color:var(--hi); margin-bottom:10px; }
+    table { width:100%; border-collapse:collapse; font-size:13px; }
+    td, th { text-align:left; padding:7px 8px; border-bottom:1px solid rgba(255,255,255,0.06); }
+    th { color:var(--muted); font-weight:500; }
+    code { color:#cfe6ff; background:rgba(255,255,255,0.06); padding:1px 5px; border-radius:4px; font-size:12px; }
+    .links { display:flex; flex-wrap:wrap; gap:10px; margin-top:8px; }
+  </style>
+</head>
+<body>
+  <h1>EVENT HORIZON · 视界模块化主工程</h1>
+  <p class="sub">唯一真相源（<code>docs/</code>）双签锁定：一个主项目统一物理与美学宪法，下辖 3 个解耦独立子项目（零 npm 构建，原生 ES Modules + WebGL2）。</p>
+
+  <div class="grid">
+    <div class="card">
+      <span class="tag">子项目 A · 科学顾问主责</span>
+      <h2>真 3D 克尔事件视界与时空透镜核</h2>
+      <p>K1-Mino 二阶 Boyer–Lindquist 速度-Verlet + ZAMO 初始化 + 解析过极点修正。验证真实 D 形阴影、自旋 <code>a ∈ [0, 0.998]</code>、背景棋盘/点星引力透镜，永久禁止 2D 假圆环。</p>
+      <a class="btn" href="./subA_kerr_horizon/lab.html">打开子项目 A 独立实验室 →</a>
+    </div>
+
+    <div class="card">
+      <span class="tag">子项目 B · 科学 + 美学双签</span>
+      <h2>真 3D 体积吸积盘材质与流场</h2>
+      <p>彻底淘汰零厚度 <code>s=0</code> 平面，升级为前向辐射传输真 3D 体积盘。纯银白大笔触烈焰撕裂 + 深蓝暗纹星云分界（严禁盘内金色与绿光），兼顾 <code>0°</code> 体量与 <code>200px</code> 桌宠耐看度。</p>
+      <a class="btn" href="./subB_volumetric_disk/lab.html">打开子项目 B 独立实验室 →</a>
+    </div>
+
+    <div class="card">
+      <span class="tag">子项目 C · 黑洞美学总监主责</span>
+      <h2>外围信息艺术可视化与交互层</h2>
+      <p>Zone B 宽阔护城河（<code>≥90%</code> 净空，3D 冰晶星尘与 Token 载体合一，16–32 颗）+ Zone C 去毒绿珍珠冰虹 12 刻进度弧 + 外撇喷流 + 隐没归渊。</p>
+      <a class="btn" href="./subC_outer_dataviz/lab.html">打开子项目 C 独立实验室 →</a>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h3>当前双签锁定的统一契约参数（来自 <code>shared/contract.js</code>）</h3>
+    <table id="contractTable"></table>
+  </div>
+
+  <div class="panel">
+    <h3>历史版本只读档案（用于进化对比视频，永不覆盖）</h3>
+    <div class="links">
+      <a class="btn" href="../compare.html">V1–V11 进化对比页</a>
+      <a class="btn" href="../index.html">V8.9 标准基线 A</a>
+      <a class="btn" href="../index_v12_bhpf1.html">V12-4 旧单文件归档</a>
+    </div>
+  </div>
+
+  <script type="module">
+    import { CONTRACT, computeHorizon, computeISCO } from './shared/contract.js';
+    const a = CONTRACT.kerr.defaultSpin;
+    const rows = [
+      ['自然单位与算法', `${CONTRACT.units} ｜ 方案 K1-Mino（MAX_STEPS = ${CONTRACT.kerr.maxSteps}，强制 highp）`],
+      ['默认克尔自旋 a', `a = ${a.toFixed(3)}（范围 0..${CONTRACT.kerr.maxSpin}）｜ r+ = ${computeHorizon(a).toFixed(3)}M ｜ r_ISCO = ${computeISCO(a).toFixed(3)}M`],
+      ['相机与逃逸边界', `r_cam = ${CONTRACT.kerr.rCam}M ｜ r_esc = ${CONTRACT.kerr.rEsc}M ｜ 俯仰钳位 [${CONTRACT.kerr.elevMinDeg}°, +${CONTRACT.kerr.elevMaxDeg}°]`],
+      ['三区径向比例 (M=1)', `Zone A 亮核 [r_ISCO, ${CONTRACT.zones.zoneACoreOuterM}M] + 星云 [${CONTRACT.zones.zoneACoreOuterM}M, ${CONTRACT.zones.zoneANebulaOuterM}M]（${CONTRACT.zones.zoneAZeroM}M 归零）｜ Zone B [${CONTRACT.zones.zoneBInnerM}M, ${CONTRACT.zones.zoneBOuterM}M] ｜ Zone C 中心 ${CONTRACT.zones.zoneCRingCenterM}M`],
+      ['色彩与负空间红线', 'Zone A/B 严格禁金/禁绿（HSV H ∈ [40°,165°] 零容忍）；Zone B ≥90% 净空（星尘/Token 合一 16–32 颗）；Zone C 静息 Y ≤ 0.38'],
+      ['内置验收标配', `3 档底色（${CONTRACT.backgrounds.map(b => b.hex).join(' / ')}）+ ${CONTRACT.petPreviewPx}×${CONTRACT.petPreviewPx}px 桌宠真实缩略框 + 6 标准仰角快捷跳点`],
+    ];
+    document.getElementById('contractTable').innerHTML = rows
+      .map(([k, v]) => `<tr><th style="width:200px">${k}</th><td>${v}</td></tr>`)
+      .join('');
+  </script>
+</body>
+</html>

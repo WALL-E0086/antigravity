@@ -1,0 +1,1705 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Event Horizon · 视界沙盘（V10 · 水墨河流与多股丝线）</title>
+  <style>
+    :root {
+      --bg: #02030a;
+      --glass: rgba(10, 14, 28, 0.60);
+      --glass-strong: rgba(9, 13, 26, 0.86);
+      --border: rgba(210, 226, 255, 0.14);
+      --border-hi: rgba(225, 240, 255, 0.34);
+      --text: #f0f4ff;
+      --muted: #98a8cc;
+      --accent: #d4e8ff;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    canvas.stage {
+      position: fixed; inset: 0; width: 100%; height: 100%; display: block;
+      cursor: grab;
+    }
+    #overlay { pointer-events: none; }
+
+    .badge {
+      position: fixed; top: 18px; left: 20px; z-index: 20;
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 14px;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      font-size: 12px; letter-spacing: 0.04em;
+    }
+    .badge .dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: #f2f7ff;
+      box-shadow: 0 0 9px rgba(215, 232, 255, 0.92);
+      transition: background 0.3s, box-shadow 0.3s;
+    }
+    .badge .dot.feeding {
+      background: #dbe2ff;
+      box-shadow: 0 0 12px #d2dcff, 0 0 24px #ffe4f8;
+    }
+    .badge .title { font-weight: 600; color: var(--text); }
+    .badge .sep { color: rgba(255,255,255,0.22); }
+    .badge .meta { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+    .hint {
+      position: fixed; top: 18px; right: 20px; z-index: 20;
+      padding: 7px 12px;
+      background: rgba(10, 14, 28, 0.45);
+      border: 1px dashed rgba(210, 226, 255, 0.18);
+      border-radius: 999px;
+      font-size: 11.5px; color: var(--muted);
+      backdrop-filter: blur(10px);
+      transition: all 0.25s ease;
+      pointer-events: none;
+    }
+    .hint.dragover {
+      color: #fff;
+      border-color: #b8dcff;
+      background: rgba(52, 76, 142, 0.48);
+    }
+
+    .toast {
+      position: fixed; top: 64px; left: 50%; transform: translateX(-50%) translateY(-8px);
+      z-index: 30;
+      padding: 8px 16px;
+      background: var(--glass-strong);
+      border: 1px solid var(--border-hi);
+      border-radius: 999px;
+      font-size: 12.2px; color: #f2f7ff;
+      backdrop-filter: blur(16px);
+      opacity: 0; pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .summon-orb {
+      position: fixed; right: 28px; bottom: 86px; z-index: 40;
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 8px 15px;
+      background: rgba(14, 18, 38, 0.72);
+      border: 1px solid rgba(212, 228, 255, 0.36);
+      border-radius: 999px;
+      color: #eef4ff; font-size: 12px; font-weight: 500;
+      cursor: pointer;
+      backdrop-filter: blur(16px);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+      opacity: 0; pointer-events: none; transform: scale(0.8);
+      transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .summon-orb.visible { opacity: 1; pointer-events: auto; transform: scale(1); }
+    .summon-orb:hover { background: rgba(30, 38, 72, 0.88); }
+
+    .dock {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+      z-index: 25;
+      display: flex; align-items: center; gap: 5px;
+      padding: 6px;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.52);
+      max-width: calc(100vw - 24px);
+    }
+    .btn {
+      appearance: none; border: 1px solid transparent;
+      background: transparent; color: var(--text);
+      padding: 7px 12px; border-radius: 999px;
+      font-size: 12px; font-weight: 500;
+      cursor: pointer;
+      display: inline-flex; align-items: center; gap: 5px;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+    .btn:hover { background: rgba(255,255,255,0.08); }
+    .btn.active {
+      background: rgba(196, 214, 255, 0.15);
+      border-color: rgba(206, 222, 255, 0.34);
+      color: #ffffff;
+    }
+    .btn.danger-active {
+      background: rgba(255, 132, 132, 0.18);
+      border-color: rgba(255, 146, 146, 0.42);
+      color: #ffd9d9;
+    }
+    .btn.feed {
+      background: linear-gradient(135deg, rgba(235, 244, 255, 0.18), rgba(188, 172, 255, 0.14));
+      border-color: rgba(220, 232, 255, 0.34);
+    }
+    .btn.feed:hover {
+      background: linear-gradient(135deg, rgba(242, 248, 255, 0.28), rgba(198, 182, 255, 0.22));
+    }
+
+    .drawer {
+      position: fixed; top: 62px; right: 20px; bottom: 82px; width: 332px;
+      z-index: 24;
+      background: var(--glass-strong);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.62);
+      display: flex; flex-direction: column;
+      overflow: hidden;
+      transform: translateX(364px); opacity: 0; pointer-events: none;
+      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+    }
+    .drawer.open { transform: translateX(0); opacity: 1; pointer-events: auto; }
+    .drawer-head {
+      padding: 14px 16px 12px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .drawer-head h2 { font-size: 13.5px; font-weight: 600; letter-spacing: 0.02em; }
+    .drawer-head button {
+      border: none; background: transparent; color: var(--muted);
+      cursor: pointer; font-size: 12px; padding: 3px 8px; border-radius: 6px;
+    }
+    .drawer-head button:hover { color: #fff; background: rgba(255,255,255,0.08); }
+    .drawer-body {
+      padding: 14px 16px;
+      overflow-y: auto;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .drawer-body::-webkit-scrollbar { width: 5px; }
+    .drawer-body::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.16); border-radius: 99px; }
+
+    .ctrl { display: flex; flex-direction: column; gap: 5px; }
+    .ctrl-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; }
+    .ctrl-label { color: var(--text); font-weight: 500; }
+    .ctrl-val { color: var(--accent); font-variant-numeric: tabular-nums; font-size: 11.5px; }
+    .ctrl-desc { font-size: 11px; color: var(--muted); line-height: 1.46; }
+    input[type="range"] {
+      -webkit-appearance: none; appearance: none; width: 100%; height: 4px;
+      border-radius: 99px; background: rgba(255,255,255,0.14); outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none; width: 14px; height: 14px;
+      border-radius: 50%; background: #f2f7ff;
+      box-shadow: 0 0 10px rgba(206, 224, 255, 0.78); cursor: pointer;
+    }
+
+    .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .seg button {
+      border: 1px solid var(--border); background: rgba(255,255,255,0.04);
+      color: var(--muted); padding: 7px 6px; border-radius: 10px;
+      font-size: 11.5px; cursor: pointer; transition: all 0.2s;
+    }
+    .seg button.active {
+      color: #fff; background: rgba(196, 214, 255, 0.16);
+      border-color: rgba(208, 226, 255, 0.42);
+    }
+    .seg button.bad.active {
+      color: #ffe0e0; background: rgba(255, 110, 110, 0.18);
+      border-color: rgba(255, 130, 130, 0.45);
+    }
+
+    .physics-card {
+      padding: 11px 12px;
+      border-radius: 12px;
+      background: rgba(255,255,255,0.035);
+      border: 1px solid rgba(255,255,255,0.08);
+      font-size: 11.0px; line-height: 1.6; color: #c7d2eb;
+    }
+    .physics-card b { color: #eef5ff; }
+    .divider { height: 1px; background: rgba(255,255,255,0.08); }
+
+    .drop-ring {
+      position: fixed; inset: 12px; z-index: 15;
+      border: 2px dashed rgba(175, 206, 255, 0);
+      border-radius: 20px; pointer-events: none;
+      transition: border-color 0.2s ease;
+    }
+    .drop-ring.dragover { border-color: rgba(175, 206, 255, 0.48); }
+
+    @media (max-width: 960px) {
+      .hint { display: none; }
+      .dock { flex-wrap: wrap; justify-content: center; border-radius: 20px; }
+    }
+
+    .fallback {
+      position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+      padding: 24px; text-align: center; background: #04060d; color: #eef3ff; z-index: 99;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gl" class="stage"></canvas>
+  <canvas id="overlay" class="stage"></canvas>
+  <div id="dropRing" class="drop-ring"></div>
+
+  <div class="badge">
+    <span id="stateDot" class="dot"></span>
+    <span class="title">EVENT HORIZON · 视界沙盘</span>
+    <span class="sep">|</span>
+    <span id="stateText" class="meta">静默态</span>
+    <span class="sep">|</span>
+    <span id="fpsText" class="meta">-- FPS</span>
+  </div>
+
+  <div id="dropHint" class="hint">拖黑球移动 · 拖空白处旋转视角 · 滚轮俯仰 · H 键隐没归渊</div>
+  <div id="toast" class="toast"></div>
+
+  <button id="btnSummon" class="summon-orb">✦ 唤回视界</button>
+
+  <div class="dock">
+    <button id="btnFeed" class="btn feed">✦ 投喂（飞白喷流）</button>
+    <button id="btnOrbit" class="btn active">🔄 缓动巡游</button>
+    <button id="btnCompact" class="btn">◰ 桌宠小尺寸</button>
+    <button id="btnHide" class="btn">◌ 隐没归渊</button>
+    <button id="btnDesktop" class="btn">🖥 桌面折射</button>
+    <button id="btnStarMode" class="btn active">✨ 物理点星</button>
+    <button id="btnResetPos" class="btn">↺ 居中</button>
+    <button id="btnLab" class="btn">⚙ 实验台</button>
+  </div>
+
+  <aside id="drawer" class="drawer" aria-label="状态与美学实验台">
+    <div class="drawer-head">
+      <h2>视界美学与状态台 · V10 水墨流丝</h2>
+      <div style="display:flex;gap:4px;">
+        <button id="btnPause">暂停</button>
+        <button id="btnResetAll">重置</button>
+        <button id="btnCloseLab">收起</button>
+      </div>
+    </div>
+    <div class="drawer-body">
+      <div class="ctrl">
+        <div class="ctrl-top">
+          <span class="ctrl-label">外圈十二刻 · 项目进度（无界虹纱）</span>
+          <span id="valProgress" class="ctrl-val">46%（第 6/12 刻）</span>
+        </div>
+        <input id="slProgress" type="range" min="0" max="100" step="1" value="46" />
+        <div class="ctrl-desc">参考原神 7.3 PV <code>2:26</code>：去掉死板外框边界，以清透高光银白丝线 + 无界羽化虹彩雾霭逐格点亮。</div>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-top">
+          <span class="ctrl-label">中区随生游丝 · Token 消耗</span>
+          <span id="valToken" class="ctrl-val">40%</span>
+        </div>
+        <input id="slToken" type="range" min="0" max="100" step="1" value="40" />
+        <div class="ctrl-desc">短促克制的星轨游丝（仅约 16°~54° 弧长）：前端微珠轻启绘线，经过节点轻轻唤醒，尾端逐像素化雾消散。低用量极简留白，高用量节奏稍快并在对侧浮出微弱回响与暖珠光。</div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="ctrl">
+        <div class="ctrl-top">
+          <span class="ctrl-label">星场背景对比（内嵌冰带始终常驻）</span>
+          <span id="starModeVal" class="ctrl-val">物理点星</span>
+        </div>
+        <div class="seg">
+          <button id="segPoint" class="active">✅ 物理点星</button>
+          <button id="segBaked" class="bad">❌ 贴图反例</button>
+        </div>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-top">
+          <span class="ctrl-label">自转与旋流速度（投喂自动飙升）</span>
+          <span id="valSpin" class="ctrl-val">1.5×（静默）</span>
+        </div>
+        <input id="slSpin" type="range" min="0.5" max="5.0" step="0.1" value="1.5" />
+        <div class="ctrl-desc">采用连续相位积分 <code>uSpinPhase</code>，变速丝滑不跳帧：静默 1.5×、跑项目约 2.8×、投喂吞噬时自动飙至 4.2×。</div>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-top">
+          <span class="ctrl-label">旋绕银白气体流强度</span>
+          <span id="valGas" class="ctrl-val">1.15</span>
+        </div>
+        <input id="slGas" type="range" min="0.2" max="1.8" step="0.05" value="1.15" />
+        <div class="ctrl-desc">外缘保持同心圆、内圈按银河悬臂角度向事件视界内旋，保留呼吸暗槽并加厚银白与紫雾层次。</div>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-top">
+          <span class="ctrl-label">尺寸 / 史瓦西半径</span>
+          <span id="valRadius" class="ctrl-val">0.066</span>
+        </div>
+        <input id="slRadius" type="range" min="0.036" max="0.11" step="0.002" value="0.066" />
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-top">
+          <span class="ctrl-label">俯仰视角</span>
+          <span id="valElev" class="ctrl-val">+14°</span>
+        </div>
+        <input id="slElev" type="range" min="-55" max="55" step="0.5" value="14" />
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-top">
+          <span class="ctrl-label">盘面倾角</span>
+          <span id="valRoll" class="ctrl-val">-14°</span>
+        </div>
+        <input id="slRoll" type="range" min="-60" max="60" step="0.5" value="-14" />
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-top">
+          <span class="ctrl-label">虹彩火彩强度</span>
+          <span id="valFire" class="ctrl-val">1.05</span>
+        </div>
+        <input id="slFire" type="range" min="0" max="1.5" step="0.02" value="1.05" />
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-top">
+          <span class="ctrl-label">柯伊伯冰带星尘密度（桌面常驻）</span>
+          <span id="valStarHalo" class="ctrl-val">1.00×</span>
+        </div>
+        <input id="slStarHalo" type="range" min="0.2" max="1.6" step="0.05" value="1.00" />
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="physics-card">
+        <b>V7 · 逐帧对照 7.3 PV <code>2:26</code> &amp; <code>22:04</code> 重构</b><br />
+        • <b>真 3D 球面光晕（图 5）</b>：在真实球面法线 <code>N(x,y,z)</code> 上绕转顶部白金新月 + 底部弧面微色散光带（绝非扁平圆圈），并彻底修复 8 点半 <code>0.5×atan</code> 接缝！<br />
+        • <b>无界虹纱（图 1 &amp; PV 2:26）</b>：扩大外边界消除硬切边，用不规则羽化宽度融进星空，并织入两条细白编织丝。<br />
+        • <b>长留存银白旋流（图 2 &amp; 图 3）</b>：显著提升旋绕速度感，淡入快、停留久，保留透明留白与柯伊伯冰带白点。
+      </div>
+    </div>
+  </aside>
+
+  <div id="fallback" class="fallback">
+    <div>
+      <h2 style="margin-bottom:8px;">当前浏览器不支持 WebGL2</h2>
+      <p style="color:#9aa7c7;font-size:14px;">请使用最新版 Chrome、Edge 或 Safari 打开此文件。</p>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const glCanvas = document.getElementById('gl');
+  const overlayCanvas = document.getElementById('overlay');
+  const octx = overlayCanvas.getContext('2d');
+  const fallback = document.getElementById('fallback');
+
+  const gl = glCanvas.getContext('webgl2', {
+    antialias: false,
+    alpha: false,
+    powerPreference: 'high-performance',
+    preserveDrawingBuffer: true
+  });
+  if (!gl) {
+    fallback.style.display = 'flex';
+    return;
+  }
+
+  // ------------------------------------------------------------------
+  // Pass 1: V7 Schwarzschild Geodesic Shader
+  // Rebuilt directly from Genshin 7.3 PV 2:26 + 22:04-22:08 + user Fig 1-5:
+  //   1) True 3D spherical-normal horizon crescent shell (upper luminous
+  //      white-gold dome crest + curved lower amber-rose-violet latitude arc
+  //      wrapping across the FRONT hemisphere -> unmistakable 3D spinning orb!)
+  //   2) ZERO atan seam (all periodicities strictly integer!)
+  //   3) Long-dwell swirling silver-white + violet spiral gas streams across
+  //      mid-basin & outer margin (clearly readable rotational momentum!)
+  //   4) Borderless, unclipped ethereal PV-2:26 prism aurora progress ribbon
+  //      with braided gossamer white threads + 12 whisper-faint dial ticks
+  // ------------------------------------------------------------------
+  const QUAD_VS = `#version 300 es
+  in vec2 aPos;
+  out vec2 vUv;
+  void main() {
+    vUv = aPos * 0.5 + 0.5;
+    gl_Position = vec4(aPos, 0.0, 1.0);
+  }`;
+
+  const BH_FS = `#version 300 es
+  precision highp float;
+
+  in vec2 vUv;
+  out vec4 fragColor;
+
+  uniform vec2  uRes;
+  uniform float uTime;
+  uniform float uSpinPhase;
+  uniform vec2  uCenter;
+  uniform float uShadowRad;
+  uniform float uElev;
+  uniform float uRoll;
+  uniform float uFire;
+  uniform float uGasGain;
+  uniform float uProgress;
+  uniform float uTokenLevel;
+  uniform float uJetPower;
+  uniform float uFeedProg;
+  uniform float uFeedSeed;
+  uniform float uDesktopMode;
+  uniform float uBadStars;
+  uniform float uBubble;
+
+  #define B_CRIT 2.598076211
+  #define N_STEPS 124
+  #define Z0 24.0
+  #define LENS_DEPTH 16.5
+  #define TAU 6.28318530718
+
+  float sq(float x) { return x * x; }
+
+  float hash21(vec2 p) {
+    p = fract(p * vec2(127.1, 311.7));
+    p += dot(p, p + 34.345);
+    return fract(p.x * p.y);
+  }
+
+  float vnoise2(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
+      mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x),
+      f.y
+    );
+  }
+
+  float fbm2(vec2 p) {
+    float v = 0.0;
+    v += 0.62 * vnoise2(p);
+    p = mat2(0.80, -0.60, 0.60, 0.80) * p * 1.92 + vec2(11.3, 4.7);
+    v += 0.38 * vnoise2(p);
+    return v;
+  }
+
+  // Seamless 3D value noise for isotropic (cos(phi), sin(phi), log(r)) polar filament space:
+  // ZERO atan seam! ZERO 0/90-deg axis bias! Strongly stretched along orbit, razor-crisp radially!
+  float hash31(vec3 p) {
+    p = fract(p * 0.1031);
+    p += dot(p, p.yzx + 33.33);
+    return fract((p.x + p.y) * p.z);
+  }
+
+  float vnoise3(vec3 p) {
+    vec3 i = floor(p);
+    vec3 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float n000 = hash31(i + vec3(0.0, 0.0, 0.0));
+    float n100 = hash31(i + vec3(1.0, 0.0, 0.0));
+    float n010 = hash31(i + vec3(0.0, 1.0, 0.0));
+    float n110 = hash31(i + vec3(1.0, 1.0, 0.0));
+    float n001 = hash31(i + vec3(0.0, 0.0, 1.0));
+    float n101 = hash31(i + vec3(1.0, 0.0, 1.0));
+    float n011 = hash31(i + vec3(0.0, 1.0, 1.0));
+    float n111 = hash31(i + vec3(1.0, 1.0, 1.0));
+    return mix(
+      mix(mix(n000, n100, f.x), mix(n010, n110, f.x), f.y),
+      mix(mix(n001, n101, f.x), mix(n011, n111, f.x), f.y),
+      f.z
+    );
+  }
+
+  // 4-octave ink-river FBM (high resolution, airy organic channels)
+  float fbm3_4(vec3 p) {
+    float v = 0.0;
+    float a = 0.50;
+    for (int i = 0; i < 4; i++) {
+      v += a * vnoise3(p);
+      p = vec3(p.x * 1.62 - p.y * 0.92, p.x * 0.92 + p.y * 1.62, p.z * 2.08) + vec3(3.1, -2.7, 5.3);
+      a *= 0.52;
+    }
+    return v;
+  }
+
+  // Ridged 3-octave multi-thread filament noise (random merging/splitting silk threads, thick & thin!)
+  float ridge3_3(vec3 p) {
+    float v = 0.0;
+    float a = 0.56;
+    for (int i = 0; i < 3; i++) {
+      float n = 1.0 - abs(2.0 * vnoise3(p) - 1.0);
+      v += a * n * n;
+      p = vec3(p.x * 1.75 - p.y * 1.05, p.x * 1.05 + p.y * 1.75, p.z * 2.15) + vec3(-4.2, 1.9, 6.7);
+      a *= 0.48;
+    }
+    return v;
+  }
+
+  vec2 rot(vec2 v, float a) {
+    float c = cos(a), s = sin(a);
+    return vec2(c * v.x - s * v.y, s * v.x + c * v.y);
+  }
+
+  // Luminous high-key PV 2:26 prism spectrum:
+  // cyan -> mint -> pale warm gold -> coral-peach -> lavender-violet, effortlessly ethereal!
+  vec3 pvPrism(float phase, float whiteCore, float fireAmt) {
+    vec3 raw = 0.58 + 0.42 * cos(TAU * (phase + vec3(0.00, 0.30, 0.62)));
+    // Lift saturation & brightness cleanly (NaN-safe pow!)
+    vec3 pastel = mix(vec3(0.95, 0.97, 1.00), pow(max(raw, vec3(1e-4)), vec3(0.82)) * vec3(1.06, 1.04, 1.12), clamp(fireAmt * 0.82, 0.0, 0.98));
+    return mix(pastel, vec3(1.00, 1.00, 1.04), clamp(whiteCore, 0.0, 1.0));
+  }
+
+  // V10 Ink-River + Dynamic Multi-Thread Silk Accretion Disk (Zone A ONLY, strictly r <= 8.2)
+  // Sampled in isotropic 3D polar space (cos(phi), sin(phi), log(r)):
+  //   - ZERO equal-spaced concentric rings! ZERO atan seam! ZERO blinking A<->B swap!
+  //   - Broad domain-warped ink river + merging/splitting medium ribbons + razor-fine hairline silk threads!
+  //   - Smooth variable differential flow driven by 3 continuous angular speeds via uSpinPhase.
+  // Returns vec3(fineThreads, midRibbons, inkRiverMist)
+  vec3 sampleInkRiver(vec2 dpos, float rc, float rin, float rOuter, float spinT) {
+    float phi = atan(dpos.y, dpos.x);
+    vec2 cIn = vec2(cos(phi - spinT * 0.42), sin(phi - spinT * 0.42));
+    float innerEdge = 1.46 + 0.36 * fbm2(cIn * 2.1 + vec2(0.8, -1.1));
+    float innerFade = smoothstep(innerEdge - 0.44, innerEdge + 0.85, rc);
+    float outerFade = 1.0 - smoothstep(6.00, 8.20, rc);
+    float band = innerFade * outerFade;
+    if (band <= 0.001) return vec3(0.0);
+
+    float normR = clamp((rc - rin) / max(8.10 - rin, 1.0), 0.0, 1.0);
+    float lr = log(max(rc, 0.55));
+    // Static inward galactic curl (outer rim sweeping tangentially, inner edge gently tucking into horizon)
+    float inward = 1.55 * pow(max(1.0 - normR, 1e-4), 2.05);
+
+    // Three harmonious continuous flow velocities (LEFT->RIGHT across front, ZERO phase reset!)
+    float phiSlow = phi - spinT * 0.40 - inward * 0.72;
+    float phiMid  = phi - spinT * 0.68 - inward * 1.00;
+    float phiFast = phi - spinT * 1.04 - inward * 1.18;
+
+    // 1) Broad organic domain-warped ink river base (forms fluid dark breathing channels + broad currents)
+    vec3 pWarp = vec3(cos(phiSlow) * 1.25, sin(phiSlow) * 1.25, lr * 3.4);
+    float warp1 = fbm3_4(pWarp);
+    float warp2 = fbm3_4(vec3(cos(phiSlow + warp1 * 0.75) * 1.55, sin(phiSlow + warp1 * 0.75) * 1.55, lr * 4.8 + warp1 * 1.65));
+    float inkRiver = smoothstep(0.28, 0.86, warp2) * (0.55 + 0.45 * smoothstep(0.20, 0.82, warp1));
+
+    // 2) Medium dynamic multi-thread aurora ribbons (randomly thick/thin, merging & branching via ridged 3D FBM!)
+    float phiMW = phiMid + (warp1 - 0.5) * 0.70;
+    vec3 pMid = vec3(cos(phiMW) * 1.45, sin(phiMW) * 1.45, lr * 7.6 + (warp2 - 0.5) * 2.25);
+    float midRaw = ridge3_3(pMid);
+    // Modulate with slow ink density so ribbons spontaneously cluster in rich bundles and leave serene dark rivers!
+    float midCluster = 0.25 + 0.90 * smoothstep(0.24, 0.82, warp1);
+    float midRibbons = pow(max(midRaw, 1e-4), 2.35) * midCluster;
+
+    // 3) Ultra-fine razor-crisp drifting hairline silk threads (eliminates blurry low-res filter feel!)
+    float phiFW = phiFast + (warp2 - 0.5) * 0.55;
+    vec3 pFine = vec3(cos(phiFW) * 1.95, sin(phiFW) * 1.95, lr * 14.2 + (warp1 - 0.5) * 3.10 + (warp2 - 0.5) * 1.6);
+    float fineRaw = ridge3_3(pFine);
+    float fineThreads = pow(max(fineRaw, 1e-4), 3.45) * (0.30 + 0.95 * smoothstep(0.28, 0.86, warp2));
+
+    // Real astrophysical concentration: denser, finer, brighter closer to the event horizon!
+    float innerHeat = 0.65 + 0.95 * exp(-normR * 2.35);
+    float outerSoft = 0.52 + 0.48 * exp(-sq((normR - 0.34) / 0.48));
+    return vec3(
+      fineThreads * innerHeat * 1.25,
+      midRibbons  * innerHeat * 0.98,
+      inkRiver    * outerSoft * 0.82
+    ) * band;
+  }
+
+  vec4 evaluateZoneAVol(vec2 dpos, float rc, float rin, float rOuter, float spinT, float fireAmt, float gasGain) {
+    vec3 flow = sampleInkRiver(dpos, rc, rin, rOuter, spinT);
+    if (flow.x <= 0.002 && flow.y <= 0.002 && flow.z <= 0.002) return vec4(0.0);
+    float phi = atan(dpos.y, dpos.x);
+    float phiN = fract(phi / TAU);
+    float normR = clamp((rc - rin) / max(8.10 - rin, 1.0), 0.0, 1.0);
+
+    // Restrained high-craft palette: deep indigo-violet ink rivers -> pearlescent lavender ribbons
+    // -> crisp icy silver-white micro-threads with a breath of thin-film prism iridescence (NO orange!)
+    vec3 inkCol    = mix(vec3(0.24, 0.21, 0.54), vec3(0.48, 0.44, 0.82), smoothstep(0.15, 0.85, flow.z));
+    vec3 prismHint = pvPrism(phiN + normR * 0.42 - spinT * 0.015, 0.58, fireAmt * 0.56);
+    vec3 midCol    = mix(vec3(0.70, 0.72, 0.96), prismHint, 0.42);
+    vec3 fineCol   = mix(vec3(0.88, 0.93, 1.05), vec3(1.00, 1.00, 1.08), smoothstep(0.20, 0.82, flow.x));
+
+    vec3 col = (inkCol * flow.z * 0.58 + midCol * flow.y * 0.92 + fineCol * flow.x * 1.18) * gasGain;
+    float alpha = clamp(flow.z * 0.16 + flow.y * 0.22 + flow.x * 0.26, 0.0, 0.58);
+    return vec4(col, alpha);
+  }
+
+  vec4 evaluateOuterRing(vec2 dpos, float frontZ, float rc, float rOuter, float t, float prog, float fireAmt) {
+    vec3 col = vec3(0.0);
+    float alpha = 0.0;
+    float phi = atan(dpos.y, dpos.x);
+    float phi01 = fract((phi + 1.5707963) / TAU);
+    float dOuter = abs(rc - rOuter);
+    float zNormO = clamp(frontZ / max(rOuter, 1.0), -1.0, 1.0);
+    float depthLum = mix(0.52, 1.18, smoothstep(-0.92, 0.92, zNormO));
+    float depthW   = mix(0.84, 1.16, smoothstep(-0.92, 0.92, zNormO));
+
+    float edgeNoise = fbm2(vec2(cos(phi) * 2.1 + t * 0.14, sin(phi) * 2.1 - t * 0.11));
+    float guideLine = exp(-sq(dOuter / (0.095 * depthW))) * 0.18 * depthLum;
+    col += vec3(0.86, 0.92, 1.02) * guideLine;
+
+    // 12 crisp whisper-thin radial dial ticks
+    float tickPhase = fract(phi01 * 12.0 + 0.5) - 0.5;
+    float tickArc   = abs(tickPhase) * (rOuter * TAU / 12.0);
+    float tickMask  = exp(-sq(tickArc / (0.068 * depthW))) * exp(-sq(dOuter / (0.52 * depthW)));
+    float tickStep  = floor(phi01 * 12.0);
+    float tickLit   = step((tickStep + 0.5) / 12.0, prog + 0.002);
+    vec3 tickCol    = mix(vec3(0.80, 0.88, 1.00), pvPrism(tickStep / 12.0 - t * 0.03, 0.55, fireAmt), tickLit);
+    col += tickCol * tickMask * mix(0.24, 1.24, tickLit) * depthLum;
+
+    // Feathered silk ribbon tapering cleanly at both tail and leading tip (seamless at 100%)
+    float startTaper = smoothstep(0.0, 0.075, phi01);
+    float headTaper  = 1.0 - smoothstep(prog - 0.022, prog + 0.012, phi01);
+    float progActive = (prog > 0.985 ? 1.0 : (startTaper * headTaper)) * step(0.005, prog);
+
+    // Braided gossamer white threads intertwining along the orbit (PV 2:26!)
+    float braidA = exp(-sq((rc - (rOuter + sin(3.0 * phi - t * 0.85) * 0.22)) / (0.078 * depthW)));
+    float braidB = exp(-sq((rc - (rOuter + sin(3.0 * phi - t * 0.85 + 2.15) * 0.22)) / (0.070 * depthW)));
+    float coreLine = exp(-sq(dOuter / (0.125 * depthW)));
+
+    // Irregular borderless aurora mist on Zone C: OUTER side stays unclipped & organic,
+    // INNER side gently clears Zone B (8.0..11.8) so negative space reads crisp & clean!
+    float innerGuard = smoothstep(11.40, 12.28, rc);
+    float auraWidth = (0.58 + 0.72 * edgeNoise) * depthW;
+    float auraMask = exp(-pow(max(dOuter / max(auraWidth, 1e-4), 1e-4), 1.65)) * (0.48 + 0.72 * edgeNoise) * mix(innerGuard, 1.0, step(rOuter, rc));
+    float plumeWidth = (1.05 + 1.15 * edgeNoise) * depthW;
+    float dPlume = abs(rc - (rOuter + 0.28 + (edgeNoise - 0.35) * 0.85));
+    float plumeMask = exp(-pow(max(dPlume / max(plumeWidth, 1e-4), 1e-4), 1.7)) * 0.28 * smoothstep(0.22, 0.82, edgeNoise) * smoothstep(11.30, 12.35, rc);
+
+    // Clean high-key PV 2:26 rainbow spectrum (cyan -> mint -> gold -> coral -> violet!)
+    float specShift = (rc - rOuter) * 0.30 + phi01 * 0.85 - t * 0.05 + (edgeNoise - 0.5) * 0.35;
+    vec3 auroraCol = pvPrism(specShift, 0.14, fireAmt * 1.45);
+    vec3 whiteSilk = pvPrism(phi01 * 0.6 - t * 0.04, 0.78, fireAmt * 0.9);
+    float breath   = 0.80 + 0.20 * sin(2.0 * phi - t * 0.95);
+
+    col += (whiteSilk * (coreLine * 0.92 + braidA * 0.62 + braidB * 0.56)
+         +  auroraCol * (auraMask * 0.85 + plumeMask * 0.75)) * progActive * breath * depthLum * 1.15;
+    alpha = max(alpha, clamp((coreLine * 0.55 + auraMask * 0.34 + plumeMask * 0.22) * progActive * mix(0.65, 1.0, smoothstep(-0.9, 0.9, zNormO)), 0.0, 0.78));
+
+    return vec4(col, clamp(alpha, 0.0, 0.86));
+  }
+
+  // Pure isotropic tiny 3D pearl bead (ZERO harsh cross-spikes -> serene minimalist aesthetic!)
+  float pearlBead3D(vec3 ro, vec3 rd, vec3 pt, float coreR, bool hitShadow, float shadowDepth) {
+    float tPt = dot(pt - ro, rd);
+    if (tPt <= 0.0) return 0.0;
+    if (hitShadow && tPt > shadowDepth) return 0.0;
+    vec3 perp = (ro + rd * tPt) - pt;
+    float dPerp = length(perp);
+    float pScale = clamp(Z0 / max(tPt, 8.0), 0.72, 1.32);
+    float rC = coreR * pScale;
+    float core = exp(-sq(dPerp / max(rC, 1e-4))) * 1.45;
+    float halo = exp(-sq(dPerp / max(rC * 2.5, 1e-4))) * 0.24;
+    float zDepth = mix(0.48, 1.22, smoothstep(-12.0, 12.0, pt.z));
+    return (core + halo) * zDepth;
+  }
+
+  // Exact 3D ray-to-segment distance for crisp hair-thin geometric constellation lines
+  vec2 raySeg3D(vec3 ro, vec3 rd, vec3 a, vec3 b) {
+    vec3 dir = b - a;
+    float segLen = length(dir);
+    vec3 u = dir / max(segLen, 1e-4);
+    vec3 w0 = ro - a;
+    float bd = dot(rd, u), d = dot(rd, w0), e = dot(u, w0);
+    float denom = max(1.0 - bd * bd, 1e-5);
+    float s = clamp((e - bd * d) / denom, 0.0, segLen);
+    float tr = max(0.0, (bd * e - d) / denom);
+    vec3 ptSeg = a + u * s;
+    float dist = length((ro + rd * tr) - ptSeg);
+    return vec2(dist, s / max(segLen, 1e-4)); // (perpDist, u along a->b)
+  }
+
+  // Helper: evaluate one short, fleeting, draw-on / dissolve-off orbital starlight whisper
+  // anchored to delicate harmonic facets right down the center of Zone B (r=10.10, same plane as black hole!).
+  vec3 fleetingTrace3D(
+    vec3 ro, vec3 rd, vec3 nC, vec3 uC, vec3 wC,
+    float sHead, float span, float gain, float tok, float fireAmt, float t,
+    bool hitShadow, float shadowDepth
+  ) {
+    vec3 acc = vec3(0.0);
+    const int N_ANCHORS = 14;
+    float dStep = TAU / float(N_ANCHORS);
+
+    // Light-field harmonized color: translucent ice-silver with a breath of outer-aurora prism
+    // (warms subtly toward pale champagne-rose only at high Token usage!)
+    vec3 baseTint = mix(
+      pvPrism(sHead / TAU + 0.35 - t * 0.04, 0.72, fireAmt * 0.52),
+      vec3(1.00, 0.85, 0.78),
+      smoothstep(0.65, 1.0, tok) * 0.62
+    );
+    vec3 headCol = mix(baseTint, vec3(1.00, 1.00, 1.05), 0.76);
+
+    // Only inspect the handful of segments near the sliding visibility window [sHead - span, sHead]
+    float headIdxF = floor(sHead / dStep);
+    for (int j = 0; j < 5; j++) {
+      float m0 = headIdxF - float(j);
+      float a0 = m0 * dStep;
+      float a1 = (m0 + 1.0) * dStep;
+      float m0Mod = mod(m0, float(N_ANCHORS));
+      float m1Mod = mod(m0 + 1.0, float(N_ANCHORS));
+
+      // Subtle organic stagger closely following Zone B's curvature (zero awkward coat-hanger bends!)
+      float r0 = 10.10 + sin(m0Mod * 2.39996 + 0.4) * 0.24;
+      float r1 = 10.10 + sin(m1Mod * 2.39996 + 0.4) * 0.24;
+      float z0 = cos(m0Mod * 1.85 + 0.7) * 0.16;
+      float z1 = cos(m1Mod * 1.85 + 0.7) * 0.16;
+
+      vec3 p0 = (uC * cos(a0) + wC * sin(a0)) * r0 + nC * z0;
+      vec3 p1 = (uC * cos(a1) + wC * sin(a1)) * r1 + nC * z1;
+
+      // Exact continuous pixel-level behind-head distance along this segment
+      vec2 rs = raySeg3D(ro, rd, p0, p1);
+      float angU = mix(a0, a1, rs.y);
+      float behind = sHead - angU;
+      if (behind >= 0.0 && behind <= span) {
+        vec3 midP = mix(p0, p1, rs.y);
+        float tMid = dot(midP - ro, rd);
+        if (tMid > 0.0 && !(hitShadow && tMid > shadowDepth)) {
+          float headFade = smoothstep(0.0, 0.045, behind);
+          float tailFade = pow(max(1.0 - behind / max(span, 1e-4), 1e-4), 1.90);
+          float env = headFade * tailFade;
+          if (env > 0.004) {
+            float pScale = clamp(Z0 / max(tMid, 8.0), 0.72, 1.32);
+            // Taper filament thickness subtly as it evaporates toward the tail
+            float wLine = mix(0.020, 0.009, clamp(behind / max(span, 1e-4), 0.0, 1.0)) * pScale;
+            float core = exp(-sq(rs.x / max(wLine, 1e-4)));
+            float mist = exp(-sq(rs.x / max(wLine * 3.4, 1e-4))) * 0.24;
+            float zDepth = mix(0.46, 1.18, smoothstep(-12.0, 12.0, midP.z));
+            vec3 segTint = mix(headCol, baseTint, smoothstep(0.0, span * 0.65, behind));
+            acc += segTint * (core * 0.88 + mist) * env * zDepth * gain;
+          }
+        }
+      }
+
+      // Gently awaken tiny anchor pearl bead as the filament glides past vertex p1, then evaporate smoothly!
+      float behindNode = sHead - a1;
+      if (behindNode >= 0.0 && behindNode <= span * 0.92) {
+        float nWake = smoothstep(0.0, 0.05, behindNode);
+        float nFade = pow(max(1.0 - behindNode / max(span * 0.92, 1e-4), 1e-4), 1.95);
+        acc += headCol * pearlBead3D(ro, rd, p1, 0.050, hitShadow, shadowDepth) * 0.78 * nWake * nFade * gain;
+      }
+
+      // Continuous gliding head pearl droplet riding smoothly right on the growing tip (only on j == 0!)
+      if (j == 0) {
+        float fracHead = clamp((sHead - a0) / max(dStep, 1e-4), 0.0, 1.0);
+        vec3 pHead = mix(p0, p1, fracHead);
+        float pulse = 0.90 + 0.10 * sin(t * 2.8);
+        acc += headCol * pearlBead3D(ro, rd, pHead, 0.072, hitShadow, shadowDepth) * 1.12 * pulse * gain;
+      }
+    }
+    return acc;
+  }
+
+  // Zone B: Living, short, light-harmonized orbital starlight trace (distilled spirit, NOT rigid polygon!)
+  //   - Strictly coplanar with black hole disk centered at r=10.10 (zero awkward crossing!)
+  //   - Always short (~16 deg .. 54 deg) so >85% of Zone B stays serene breathing negative space
+  //   - Draws smoothly ahead & evaporates continuously pixel-by-pixel behind (zero popping/glued shape!)
+  vec3 tokenConstellation3D(vec3 ro, vec3 rd, vec3 nBase, vec3 e1Base, vec3 e2Base, float t, float tok, float fireAmt, float bImp, bool hitShadow, float shadowDepth) {
+    if (bImp > 12.8) return vec3(0.0);
+
+    vec3 nC = nBase;
+    vec3 uC = e1Base;
+    vec3 wC = e2Base;
+
+    // Gentle living rhythm: short & calm at low Token, livelier with quiet opposite echo at high Token
+    float speed = 0.28 + tok * 0.18;
+    float sHead = t * speed;
+    float span  = mix(0.30, 0.92, clamp(tok, 0.0, 1.0)); // ~17 deg .. ~53 deg ONLY!
+    float gain  = mix(0.55, 1.08, smoothstep(0.0, 0.75, tok));
+
+    vec3 acc = fleetingTrace3D(ro, rd, nC, uC, wC, sHead, span, gain, tok, fireAmt, t, hitShadow, shadowDepth);
+
+    // Above 55% Token, awaken a quieter, shorter opposite echo trace instead of lengthening one awkward polygon!
+    float echoAmt = smoothstep(0.55, 0.95, tok);
+    if (echoAmt > 0.01) {
+      acc += fleetingTrace3D(
+        ro, rd, nC, uC, wC,
+        sHead + 3.14159265 + 0.35, span * 0.72, gain * echoAmt * 0.62,
+        tok, fireAmt, t + 1.7, hitShadow, shadowDepth
+      );
+    }
+    return acc;
+  }
+
+  // Outward-flaring )( parabolic feibai jets on feeding
+  vec3 flaringHourglassJets3D(vec3 ro, vec3 rd, vec3 n, vec3 e1, float t, float power, float fireAmt, bool hitShadow, float shadowDepth) {
+    if (power <= 0.002) return vec3(0.0);
+    vec3 acc = vec3(0.0);
+    for (int side = -1; side <= 1; side += 2) {
+      vec3 pole = n * float(side);
+      for (int arm = -1; arm <= 1; arm += 2) {
+        float asgn = float(arm);
+        float bestD = 999.0, bestU = 0.0, bestDepth = 999.0;
+        vec3 prevP = pole * 1.15 + e1 * (asgn * 2.15);
+        for (int k = 1; k <= 6; k++) {
+          float u = float(k) / 6.0;
+          vec3 curP = pole * (1.15 + u * 5.9) + e1 * (asgn * (2.15 + pow(max(u, 1e-4), 1.38) * 3.2));
+          vec3 seg = curP - prevP;
+          float segLen = length(seg);
+          vec3 dir = seg / max(segLen, 1e-4);
+          vec3 w0 = ro - prevP;
+          float b = dot(rd, dir), d = dot(rd, w0), e = dot(dir, w0);
+          float denom = max(1.0 - b * b, 1e-5);
+          float s = clamp((e - b * d) / denom, 0.0, segLen);
+          float tr = max(0.0, (b * e - d) / denom);
+          vec3 ptSeg = prevP + dir * s;
+          float dist = length((ro + rd * tr) - ptSeg);
+          if (dist < bestD) {
+            bestD = dist;
+            bestU = (float(k - 1) + s / max(segLen, 1e-4)) / 6.0;
+            bestDepth = dot(ptSeg - ro, rd);
+          }
+          prevP = curP;
+        }
+        if (hitShadow && bestDepth > shadowDepth) continue;
+        float wCore = mix(0.024, 0.008, bestU);
+        float core = exp(-sq(bestD / wCore));
+        float halo = exp(-sq(bestD / (wCore * 5.5))) * 0.24;
+        float env = smoothstep(0.0, 0.14, bestU) * pow(max(1.0 - bestU, 1e-4), 1.45);
+        float feibai = 0.45 + 0.55 * smoothstep(-0.3, 0.4, sin(bestU * 10.5 - t * 6.2 + asgn));
+        vec3 col = pvPrism(bestU * 0.65 - t * 0.15 + asgn * 0.2, clamp(core * 1.15, 0.0, 1.0), fireAmt);
+        acc += col * (core * 1.45 + halo) * env * feibai * power;
+      }
+    }
+    return acc;
+  }
+
+  vec3 cosmicNebula(vec3 d) {
+    float band = exp(-pow(max(abs(d.y * 0.82 + d.x * 0.34 - 0.04) * 3.8, 1e-4), 1.7));
+    float n1 = fbm2(d.xy / max(abs(d.z) + 0.55, 0.4) * 2.2 + vec2(1.4, -0.7));
+    float wisps = smoothstep(0.34, 0.94, n1);
+    vec3 col = mix(vec3(0.007, 0.010, 0.026), vec3(0.036, 0.044, 0.105), band * wisps);
+    col += vec3(0.030, 0.020, 0.072) * band * smoothstep(0.55, 0.95, n1) * 0.55;
+    return col;
+  }
+
+  vec3 bakedBadStars(vec3 d) {
+    vec2 sp = vec2(atan(d.x, -d.z) * 0.1591549 + 0.5, asin(clamp(d.y, -1.0, 1.0)) * 0.3183099 + 0.5);
+    vec2 grid = sp * vec2(180.0, 90.0);
+    vec2 cell = floor(grid);
+    vec2 f = fract(grid) - 0.5;
+    float h = hash21(cell);
+    vec3 col = vec3(0.0);
+    if (h > 0.945) {
+      vec2 off = vec2(hash21(cell + 17.3), hash21(cell + 43.1)) - 0.5;
+      float s = exp(-dot(f - off * 0.55, f - off * 0.55) * 46.0);
+      col = mix(vec3(1.0, 0.88, 0.76), vec3(0.80, 0.90, 1.0), hash21(cell + 91.7)) * s * (1.2 + (h - 0.945) * 28.0);
+    }
+    return col;
+  }
+
+  vec3 simulatedDesktop(vec2 uv) {
+    vec3 wall = mix(vec3(0.04, 0.06, 0.14), vec3(0.10, 0.14, 0.26), uv.y);
+    wall += vec3(0.08, 0.05, 0.15) * exp(-dot(uv - vec2(0.25, 0.72), uv - vec2(0.25, 0.72)) * 4.5);
+    wall += vec3(0.04, 0.11, 0.17) * exp(-dot(uv - vec2(0.78, 0.28), uv - vec2(0.78, 0.28)) * 5.0);
+    vec2 gCell = abs(fract(uv * vec2(20.0, 12.0) - 0.5) - 0.5);
+    wall += vec3(0.24, 0.34, 0.54) * (1.0 - smoothstep(0.012, 0.036, min(gCell.x, gCell.y))) * 0.32;
+    vec2 cellId = floor(uv * vec2(10.0, 6.0));
+    vec2 cellUv = fract(uv * vec2(10.0, 6.0)) - 0.5;
+    float seed = hash21(cellId + 3.7);
+    if (cellId.y >= 1.0 && cellId.y <= 4.0 && cellId.x >= 1.0 && cellId.x <= 8.0 && seed > 0.34) {
+      vec2 q = abs(cellUv - vec2(0.0, 0.06)) - vec2(0.18, 0.18);
+      float box = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.06;
+      vec3 iconCol = mix(vec3(0.32, 0.50, 0.88), vec3(0.84, 0.88, 0.96), hash21(cellId + 11.2));
+      if (seed > 0.72) iconCol = vec3(0.92, 0.74, 0.54);
+      wall = mix(wall, iconCol, (1.0 - smoothstep(0.0, 0.02, box)) * 0.86);
+      float bar = (1.0 - smoothstep(0.0, 0.015, abs(cellUv.y + 0.24) - 0.025))
+                * (1.0 - smoothstep(0.0, 0.015, abs(cellUv.x) - 0.18));
+      wall = mix(wall, vec3(0.92, 0.95, 1.0), bar * 0.65);
+    }
+    return wall;
+  }
+
+  void main() {
+    float aspect = uRes.x / max(uRes.y, 1.0);
+    vec2 p = (vUv - uCenter) * vec2(aspect, 1.0);
+
+    // Single calm soap-bubble hide/summon (隐没归渊)
+    float rP = length(p);
+    float bCurve = sin(clamp(uBubble, 0.0, 1.0) * 3.14159);
+    float squeeze = 1.0 + bCurve * 0.16 * exp(-rP * rP / max(uShadowRad * uShadowRad * 10.0, 0.01));
+    float visScale = max((1.0 - smoothstep(0.18, 1.0, uBubble) * 0.96) * squeeze, 0.03);
+    float liveRad = uShadowRad * visScale;
+    float fadeAlpha = 1.0 - smoothstep(0.62, 0.98, uBubble);
+
+    vec2 pDir = rP > 1e-4 ? p / rP : vec2(1.0, 0.0);
+    vec2 bubbleDisp = pDir * (bCurve * 0.016) * rP * exp(-rP * rP / max(uShadowRad * uShadowRad * 14.0, 0.015));
+    vec2 pGlass = p + bubbleDisp;
+    vec2 uvGlass = clamp(vUv + bubbleDisp / vec2(aspect, 1.0), 0.0, 1.0);
+
+    if (uBubble > 0.99) {
+      vec3 pureBg = uDesktopMode > 0.5 ? simulatedDesktop(uvGlass) : cosmicNebula(normalize(vec3(pGlass, -1.0)));
+      fragColor = vec4(pureBg, 1.0);
+      return;
+    }
+
+    float W = B_CRIT / max(liveRad, 0.008);
+    float rollNow = uRoll + smoothstep(0.0, 1.0, uBubble) * 0.65;
+    vec2 pr = rot(pGlass, rollNow) * W;
+
+    vec3 x = vec3(0.0, 0.0, Z0);
+    vec3 v = normalize(vec3(pr.x, pr.y, -Z0));
+    vec3 ro0 = x, rd0 = v;
+    vec3 hvec = cross(x, v);
+    float h2 = dot(hvec, hvec);
+    float bImp = sqrt(h2);
+
+    vec3 n  = vec3(0.0, cos(uElev), sin(uElev));
+    vec3 e1 = vec3(1.0, 0.0, 0.0);
+    vec3 e2 = normalize(cross(n, e1));
+
+    float rin    = 1.85;
+    float rOuter = 12.60;
+    float rClip  = 17.20; // Generous margin so borderless Zone C aurora plumes NEVER clip!
+    float sdir   = 1.0; // Matches Fig 2: foreground LEFT->RIGHT, back arches RIGHT->LEFT; left wing approaching (bright)!
+
+    vec3 emitc = vec3(0.0);
+    float trans = 1.0;
+    bool captured = false;
+
+    float sPrev = dot(x, n);
+    vec3  xPrev = x;
+    float edgeVolBlend = 1.0 - smoothstep(0.03, 0.22, abs(sin(uElev)));
+    float planeCrossFade = 1.0 - edgeVolBlend * 0.85;
+
+    for (int i = 0; i < N_STEPS; i++) {
+      float r2 = max(dot(x, x), 1e-6);
+      if (r2 < 1.0) { captured = true; break; }
+      if (x.z < -Z0 && v.z < 0.0) break;
+      if (r2 > 4.2 * Z0 * Z0) break;
+
+      float r = sqrt(r2);
+      // Tighten step smoothly ONLY inside Zone A ink-river slab so fine threads stay razor-crisp!
+      float inSlab = (r < 8.4 && abs(sPrev) < 1.15) ? 1.0 : 0.0;
+      float dt = clamp(0.115 * r, 0.022, mix(1.08, 0.24, inSlab));
+      vec3 a = -1.5 * h2 * x / (r2 * r2 * r);
+      v += a * (0.5 * dt);
+      x += v * dt;
+      r2 = max(dot(x, x), 1e-6);
+      r  = sqrt(r2);
+      a  = -1.5 * h2 * x / (r2 * r2 * r);
+      v += a * (0.5 * dt);
+
+      float s = dot(x, n);
+
+      // Volumetric 3D Zone A Ink-River & Multi-Thread Silk Torus
+      if (r > 1.15 && r < 8.25 && trans > 0.03) {
+        float normRA = clamp((r - 1.45) / 6.65, 0.0, 1.0);
+        float hDisk = mix(0.15, 0.36, normRA); // Sleek crisp height preserving fine thread detail!
+        if (abs(s) < hDisk * 2.25) {
+          float vert = exp(-sq(s / hDisk));
+          vec2 dposV = vec2(x.x, dot(x, e2));
+          vec4 volA = evaluateZoneAVol(dposV, r, rin, rOuter, uSpinPhase, uFire, uGasGain);
+          if (volA.a > 0.002) {
+            vec3 gasdir = normalize(cross(n, x)) * sdir;
+            float gloc = sqrt(max(1.0 - 1.5 / r, 0.04));
+            float beta = clamp(inversesqrt(max(2.0 * (r - 1.0), 0.22)), 0.0, 0.94);
+            float g = mix(1.0, gloc / max(1.0 + beta * dot(gasdir, normalize(v)), 0.12), 0.50);
+            float boost = pow(max(g, 0.28), 1.32);
+
+            float stepW = dt / max(hDisk * 2.20, 0.44);
+            emitc += trans * volA.rgb * boost * vert * stepW * fadeAlpha;
+            trans *= exp(-volA.a * vert * stepW * 0.72);
+          }
+        }
+      }
+
+      // Exact equatorial plane crossing kept ONLY for crisp Zone C 12-tick dial + feeding ribbon
+      if (s * sPrev < 0.0 && trans > 0.04) {
+        float tc = sPrev / (sPrev - s);
+        vec3 xc = mix(xPrev, x, tc);
+        float rc = length(xc);
+        if (rc > 10.6 && rc < rClip && planeCrossFade > 0.02) {
+          vec2 dpos = vec2(xc.x, dot(xc, e2));
+          vec4 layer = evaluateOuterRing(dpos, xc.z, rc, rOuter, uTime, uProgress, uFire);
+          emitc += trans * layer.rgb * planeCrossFade * fadeAlpha;
+          trans *= 1.0 - layer.a * 0.56 * planeCrossFade;
+        }
+        if (rc > 1.25 && rc < rClip && uFeedProg > 0.001 && uFeedProg < 0.72) {
+          vec2 dpos = vec2(xc.x, dot(xc, e2));
+          float phi = atan(dpos.y, dpos.x);
+          float fp = clamp(uFeedProg / 0.56, 0.0, 1.0);
+          float phiHead = uFeedSeed + fp * 9.0;
+          float rHead   = mix(rOuter - 0.8, rin + 0.18, pow(fp, 0.82));
+          float dPhi    = mod(phiHead - phi + 12.5663706, TAU);
+          if (dPhi < 1.8) {
+            float trail = dPhi / 1.8;
+            float rExp = mix(rHead, min(rOuter, rHead + 2.0), pow(trail, 0.85));
+            float hair = exp(-sq((rc - rExp) / 0.09)) * (1.0 - smoothstep(0.05, 1.0, trail));
+            float head = exp(-sq((rc - rHead) / 0.22)) * exp(-sq(dPhi / 0.13));
+            float fEnv = smoothstep(0.0, 0.08, uFeedProg) * (1.0 - smoothstep(0.45, 0.72, uFeedProg));
+            vec3 feedCol = pvPrism(trail * 0.5 - uTime * 0.2, clamp(head + 0.45, 0.0, 1.0), uFire)
+                         * (hair * 0.95 + head * 2.2) * fEnv;
+            emitc += trans * feedCol * fadeAlpha;
+          }
+        }
+      }
+
+      sPrev = s;
+      xPrev = x;
+    }
+
+    if (!captured && dot(x, x) < 4.0) captured = true;
+    float shadowDepth = Z0 - sqrt(max(B_CRIT * B_CRIT - bImp * bImp, 0.0));
+
+    // Analytical smooth edge-on Zone C aurora veil (ZERO zebra raymarch stepping, ZERO blown-out white bar!)
+    if (edgeVolBlend > 0.02) {
+      float rHoriz = abs(pr.x);
+      float yHoriz = abs(pr.y);
+      float horizSpan = smoothstep(2.4, 5.2, rHoriz) * (1.0 - smoothstep(rOuter - 0.8, rOuter + 2.2, rHoriz));
+      float litSide = mix(0.24, 1.0, smoothstep(-rOuter * 0.2, rOuter * 0.45, pr.x) * step(0.01, uProgress));
+      float veil = exp(-sq(yHoriz / 0.34)) * horizSpan * edgeVolBlend;
+      vec3 veilCol = pvPrism(clamp(pr.x / (rOuter * 1.4), -1.0, 1.0) * 0.45 + 0.25 - uTime * 0.04, 0.42, uFire * 0.95);
+      emitc += trans * veilCol * veil * litSide * 0.44 * fadeAlpha;
+    }
+
+    // ----------------------------------------------------------------
+    // Layer 1: TRUE 3D Spherical-Normal Horizon Corona (Fig 5!)
+    // ZERO flat 2D ring feeling! ZERO atan seam!
+    // Uses real 3D sphere normal N(x,y,z) so luminous crescent arcs wrap
+    // gracefully across the FRONT curved upper dome & lower latitude belly,
+    // orbiting visibly in 3D while keeping the sphere's core deep dark obsidian!
+    // ----------------------------------------------------------------
+    float rNormS = bImp / B_CRIT;
+    if (rNormS < 1.42) {
+      vec2 sp = pr / B_CRIT;
+      float r2s = dot(sp, sp);
+      // 3D unit normal of the apparent photon-sphere dome
+      float zS = sqrt(max(1.0 - min(r2s, 1.0), 0.0));
+      vec3 N = normalize(vec3(sp.x, sp.y, zS));
+
+      // Dual-hemisphere orbiting 3D key lights -> BOTH upper & lower hemispheres visibly spin in 3D!
+      vec3 Ltop = normalize(vec3(sin(uSpinPhase * 0.48) * 0.56,  0.84, 0.38));
+      vec3 Lbot = normalize(vec3(-sin(uSpinPhase * 0.48 + 0.65) * 0.56, -0.82, 0.38));
+      float ndlTop = max(dot(N, Ltop), 0.0);
+      float ndlBot = max(dot(N, Lbot), 0.0);
+      float fresnel = pow(max(1.0 - N.z, 1e-4), 2.0);
+
+      // Gentle view coupling (0.35 vs 0.90) keeps BOTH curved crescents visible even at steep +/-40 deg tilts!
+      float latAxis = N.y * cos(uElev * 0.35) + N.z * sin(uElev * 0.35);
+      float upperDomeArc  = exp(-sq((latAxis - 0.58) / 0.27)) * (0.44 + 0.56 * ndlTop);
+      float lowerBellyArc = exp(-sq((latAxis + 0.52) / 0.28)) * (0.44 + 0.56 * ndlBot);
+
+      // Whisper-faint wrapping caustic ribbon traveling across the curved front hemisphere for unmistakable 3D spin
+      float wrapAng = atan(N.z, N.x) - uSpinPhase * 0.55;
+      float wrapBand = exp(-sq((N.y + 0.14 * sin(wrapAng)) / 0.16)) * (0.5 + 0.5 * cos(wrapAng)) * fresnel * 0.18;
+
+      // Subtle smoky-translucent gradient inside the sphere silhouette (deep obsidian core, glowing dual crescents!)
+      if (r2s < 1.0) {
+        float orbDepth = smoothstep(0.0, 1.0, r2s);
+        vec3 abyssCore = vec3(0.015, 0.014, 0.036);
+        vec3 lowerPearl = mix(vec3(0.76, 0.46, 0.52), pvPrism(0.08 + N.x * 0.22 - uSpinPhase * 0.06, 0.42, uFire), 0.58);
+        vec3 upperSilverDome = pvPrism(0.55 + N.x * 0.18 - uSpinPhase * 0.05, 0.72, uFire);
+        vec3 sphereShell = abyssCore * (1.0 - orbDepth * 0.35)
+                         + lowerPearl      * (lowerBellyArc * 0.42 + fresnel * ndlBot * 0.36)
+                         + upperSilverDome * (upperDomeArc  * 0.46 + fresnel * ndlTop * 0.40)
+                         + pvPrism(0.32 - uSpinPhase * 0.04, 0.62, uFire * 0.9) * wrapBand;
+        // Respect foreground volumetric disk occlusion (trans) so gas drapes naturally IN FRONT of the sphere!
+        emitc += trans * sphereShell * (0.72 + 0.28 * smoothstep(0.35, 1.0, orbDepth)) * fadeAlpha;
+      }
+
+      // Outer 100%-SEAMLESS swirling photon-sphere halo with balanced opposite rotating crests (m=2 + m=3!)
+      // Strictly integer harmonics on rAng -> mathematically impossible to produce a seam anywhere!
+      float rAng = atan(pr.y, pr.x);
+      float ringDist = bImp - B_CRIT;
+      float spinWaveA = pow(max(0.5 + 0.5 * cos(2.0 * rAng - uSpinPhase * 0.72), 1e-4), 1.65);
+      float spinWaveB = pow(max(0.5 + 0.5 * cos(3.0 * rAng - uSpinPhase * 0.48 + 1.1), 1e-4), 2.15);
+      float outerLip = smoothstep(-0.14, 0.05, ringDist);
+
+      float crest = exp(-sq((ringDist - (0.05 + 0.09 * spinWaveA)) / (0.095 + 0.070 * spinWaveA))) * (0.58 + 1.05 * spinWaveA)
+                  + exp(-sq((ringDist - (0.09 + 0.12 * spinWaveB)) / 0.125)) * (0.24 + 0.44 * spinWaveB);
+      float razor = exp(-sq(ringDist / 0.052)) * 0.85;
+      float plume = exp(-sq((ringDist - 0.28) / 0.36)) * (0.24 + 0.36 * spinWaveA);
+
+      // Pure integer harmonic on rAng -> mathematically impossible to produce a seam anywhere!
+      float prismPhase = clamp((ringDist + 0.05) * 2.2, 0.0, 1.0) * 0.72 + 0.18 * sin(rAng - uTime * 0.3) - uTime * 0.06;
+      vec3 cCol = pvPrism(prismPhase, 0.76 - clamp(ringDist * 2.4, 0.0, 0.62), uFire * 1.25);
+      vec3 pCol = pvPrism(prismPhase + 0.28, 0.18, uFire * 1.35);
+
+      // Multiply by trans so foreground gas drapes seamlessly OVER the photon ring (no razor cookie-cutter!)
+      emitc += trans * (cCol * (crest * 0.72 + razor) + pCol * plume * 0.86) * outerLip * fadeAlpha;
+    }
+
+    // Zone B: Living short draw-on / dissolve-off orbital starlight whisper (harmonized with disk light field!)
+    emitc += tokenConstellation3D(ro0, rd0, n, e1, e2, uTime, uTokenLevel, uFire, bImp, captured, shadowDepth) * fadeAlpha;
+
+    // Zone C: Restrained tiny 3D pearl bead at the progress ribbon head (no noisy cross flares!)
+    if (uProgress > 0.005 && uProgress < 0.995) {
+      float phiTip = uProgress * TAU - 1.5707963;
+      vec3 ptTip = (e1 * cos(phiTip) + e2 * sin(phiTip)) * rOuter;
+      float tipBead = pearlBead3D(ro0, rd0, ptTip, 0.13, captured, shadowDepth);
+      emitc += vec3(1.00, 1.00, 1.06) * tipBead * 1.15 * fadeAlpha;
+    }
+
+    // Subtle outward-flaring )( feibai jets on feeding
+    emitc += flaringHourglassJets3D(ro0, rd0, n, e1, uTime, uJetPower * fadeAlpha, uFire, captured, shadowDepth);
+
+    vec3 bg = vec3(0.0);
+    if (!captured) {
+      vec3 d = normalize(v);
+      if (uDesktopMode > 0.5) {
+        if (d.z < -0.04) {
+          float tpl = (-LENS_DEPTH - x.z) / d.z;
+          vec3 hp = x + d * tpl;
+          vec2 q = rot(hp.xy, -rollNow) / W;
+          vec2 suv = uCenter + (q / vec2(aspect, 1.0)) + bubbleDisp / vec2(aspect, 1.0);
+          suv = 1.0 - abs(1.0 - mod(suv, 2.0));
+          bg = simulatedDesktop(suv) * smoothstep(0.04, 0.28, -d.z);
+        }
+      } else {
+        bg = cosmicNebula(d);
+        if (uBadStars > 0.5) bg += bakedBadStars(d);
+      }
+    }
+
+    vec3 disk = vec3(1.0) - exp(-emitc * 1.26);
+    vec3 col = bg * trans + disk;
+    if (uBubble > 0.72) {
+      vec3 pureBg = uDesktopMode > 0.5 ? simulatedDesktop(uvGlass) : cosmicNebula(normalize(vec3(pGlass, -1.0)));
+      col = mix(col, pureBg, smoothstep(0.72, 1.0, uBubble));
+    }
+
+    fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+  }`;
+
+  // ------------------------------------------------------------------
+  // Pass 2: Permanent Kuiper-Belt Pure-White Ice Crystals + Optional Sky Stars
+  // ------------------------------------------------------------------
+  const STAR_VS = `#version 300 es
+  in vec3 aSeed;
+  in vec4 aMeta;
+
+  uniform vec2  uRes;
+  uniform vec2  uCenter;
+  uniform float uShadowRad;
+  uniform float uElev;
+  uniform float uRoll;
+  uniform float uTime;
+  uniform float uDpr;
+  uniform float uSkyOpacity;
+  uniform float uBeltOpacity;
+  uniform float uBubble;
+  uniform float uHaloGain;
+
+  out vec3  vColor;
+  out float vAlpha;
+  out float vTangent;
+  out float vAngle;
+
+  void main() {
+    float layer = aSeed.z;
+    float op = layer < 0.5 ? uSkyOpacity : uBeltOpacity;
+    if (op <= 0.002) {
+      gl_Position = vec4(2.0, 2.0, 0.0, 1.0);
+      gl_PointSize = 0.0;
+      vAlpha = 0.0; vColor = vec3(0.0); vTangent = 0.0; vAngle = 0.0;
+      return;
+    }
+
+    float aspect = uRes.x / max(uRes.y, 1.0);
+    float bCurve = sin(clamp(uBubble, 0.0, 1.0) * 3.14159);
+    float tw = 0.74 + 0.26 * sin(uTime * (1.25 + aMeta.y * 1.4) + aMeta.w * 6.28318);
+
+    vec2 imgRel;
+    float bright;
+    float mu = 1.0;
+
+    if (layer < 0.5) {
+      vec2 drift = vec2(uTime * 0.0085, uTime * 0.0018);
+      vec2 baseUv = fract(aSeed.xy + drift);
+      vec2 orbitShift = vec2(sin(uRoll) * 0.07, sin(uElev) * 0.09);
+      vec2 sky = (baseUv - vec2(0.5)) * vec2(aspect * 1.56, 1.56) + orbitShift;
+      vec2 rel = sky - (uCenter - vec2(0.5)) * vec2(aspect, 1.0) * 0.14;
+
+      float beta = length(rel);
+      vec2 dir = beta > 1e-5 ? rel / beta : vec2(1.0, 0.0);
+      float thetaE = uShadowRad * 1.24;
+      float u = beta / max(thetaE, 0.01);
+      float s = sqrt(u * u + 4.0);
+      float signImg = aMeta.z;
+      float theta = abs(0.5 * (u + signImg * s)) * thetaE;
+      float uSafe = max(u, 0.06);
+      mu = clamp(abs(0.5 * (uSafe / s + s / uSafe + 2.0 * signImg)), 0.0, 6.5);
+      imgRel = dir * (signImg < 0.0 ? -theta : theta);
+
+      float outsideDisk = smoothstep(uShadowRad * 2.95, uShadowRad * 3.30, theta);
+      float secondaryFade = signImg < 0.0 ? smoothstep(2.2, 0.12, u) : 1.0;
+      vTangent = signImg < 0.0 ? 0.0 : smoothstep(0.60, 0.12, u) * 0.55;
+      vAngle = atan(dir.y, dir.x) + 1.5707963;
+      bright = aMeta.x * (0.42 + 0.58 * min(mu, 4.0)) * outsideDisk * secondaryFade * tw;
+    } else {
+      // Kuiper-belt pure-white ice crystals strictly in Zone B & Zone C (zero clutter inside Zone A!)
+      float ang0 = aSeed.x * 6.2831853;
+      float rU = aSeed.y;
+      float rGeo = 8.15 + pow(rU, 1.35) * 6.85;
+      float rMult = rGeo / 2.5980762;
+      float speed = 0.075 / max(rMult * 0.35, 0.55);
+      float ang = ang0 + uTime * speed * (aMeta.w > 0.45 ? 1.0 : 0.72);
+
+      float x3 = cos(ang) * rMult;
+      float z3 = sin(ang) * rMult;
+      float yTilt = z3 * sin(uElev) * 0.88 + (aMeta.w - 0.5) * 0.75;
+      vec2 pTilted = vec2(x3, yTilt);
+      float rHalo = (8.25 + pow(rU, 1.75) * 6.60) / 2.5980762;
+      vec2 pHalo = vec2(cos(ang) * rHalo, sin(ang) * rHalo);
+      vec2 mixed = aMeta.z > 0.0 ? pTilted : pHalo;
+      vec2 pr = vec2(
+        cos(uRoll) * mixed.x - sin(uRoll) * mixed.y,
+        sin(uRoll) * mixed.x + cos(uRoll) * mixed.y
+      );
+      imgRel = pr * uShadowRad;
+
+      float distNorm = length(pr);
+      float outsideDisk = smoothstep(2.96, 3.28, distNorm);
+      float outerFade = 1.0 - smoothstep(5.15, 6.20, distNorm);
+      vTangent = (rU < 0.22 && aMeta.w > 0.82) ? 0.56 : 0.0;
+      vAngle = atan(imgRel.y, imgRel.x) + 1.5707963;
+
+      mu = 1.4 + (1.0 - rU) * 2.2;
+      bright = aMeta.x * (0.48 + 0.62 * outerFade) * outsideDisk * tw * uHaloGain;
+    }
+
+    float rP = length(imgRel);
+    vec2 gDir = rP > 1e-5 ? imgRel / rP : vec2(1.0, 0.0);
+    imgRel += gDir * (bCurve * 0.018) * rP * exp(-rP * rP / max(uShadowRad * uShadowRad * 14.0, 0.015));
+
+    vec2 uv = uCenter + imgRel / vec2(aspect, 1.0);
+    vAlpha = clamp(bright * op, 0.0, 1.0);
+
+    if (layer < 0.5) {
+      float temp = aMeta.y;
+      vColor = temp < 0.40
+        ? mix(vec3(1.00, 0.86, 0.66), vec3(0.96, 0.97, 1.00), temp / 0.40)
+        : mix(vec3(0.96, 0.97, 1.00), vec3(0.76, 0.88, 1.00), (temp - 0.40) / 0.60);
+    } else {
+      vColor = aMeta.y > 0.24
+        ? mix(vec3(0.97, 0.99, 1.03), vec3(0.82, 0.92, 1.05), aMeta.y)
+        : vec3(1.00, 0.92, 0.82);
+    }
+
+    gl_Position = vec4(uv * 2.0 - 1.0, 0.0, 1.0);
+    float baseSz = layer < 0.5
+      ? mix(1.4, 5.0, clamp(aMeta.x * (0.65 + 0.14 * mu), 0.0, 1.0))
+      : mix(1.0, 4.4, clamp(pow(aMeta.x, 1.15) * (0.60 + 0.18 * mu), 0.0, 1.0));
+    gl_PointSize = baseSz * uDpr * (1.0 + vTangent * 0.5);
+  }`;
+
+  const STAR_FS = `#version 300 es
+  precision highp float;
+  in vec3  vColor;
+  in float vAlpha;
+  in float vTangent;
+  in float vAngle;
+  out vec4 fragColor;
+  void main() {
+    vec2 c = gl_PointCoord - 0.5;
+    float ca = cos(vAngle), sa = sin(vAngle);
+    vec2 cr = vec2(ca * c.x + sa * c.y, -sa * c.x + ca * c.y);
+    vec2 q = vec2(cr.x * mix(1.0, 0.46, vTangent), cr.y * mix(1.0, 1.80, vTangent));
+    float d2 = dot(q, q);
+    if (dot(c, c) > 0.25) discard;
+    float core = exp(-d2 * 46.0);
+    float halo = exp(-d2 * 11.0) * 0.30;
+    float a = (core + halo) * vAlpha;
+    fragColor = vec4(vColor * a * 1.4, a);
+  }`;
+
+  function compileShader(type, src) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      console.error('Shader compile error:', gl.getShaderInfoLog(sh));
+      throw new Error(gl.getShaderInfoLog(sh));
+    }
+    return sh;
+  }
+  function createProgram(vsSrc, fsSrc) {
+    const p = gl.createProgram();
+    gl.attachShader(p, compileShader(gl.VERTEX_SHADER, vsSrc));
+    gl.attachShader(p, compileShader(gl.FRAGMENT_SHADER, fsSrc));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+      console.error('Program link error:', gl.getProgramInfoLog(p));
+      throw new Error(gl.getProgramInfoLog(p));
+    }
+    return p;
+  }
+
+  const bhProg = createProgram(QUAD_VS, BH_FS);
+  const starProg = createProgram(STAR_VS, STAR_FS);
+
+  const quadVao = gl.createVertexArray();
+  gl.bindVertexArray(quadVao);
+  const quadBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+  const quadLoc = gl.getAttribLocation(bhProg, 'aPos');
+  gl.enableVertexAttribArray(quadLoc);
+  gl.vertexAttribPointer(quadLoc, 2, gl.FLOAT, false, 0, 0);
+
+  const SKY_STARS = 1500;
+  const BELT_STARS = 1650;
+  const TOTAL_STAR_VERTS = SKY_STARS * 2 + BELT_STARS;
+  function mulberry32(a) {
+    return () => {
+      let t = a += 0x6D2B79F5;
+      t = Math.imul(t ^ t >>> 15, t | 1);
+      t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  const rng = mulberry32(20261222);
+  const starSeedData = new Float32Array(TOTAL_STAR_VERTS * 3);
+  const starMetaData = new Float32Array(TOTAL_STAR_VERTS * 4);
+  let ptr = 0;
+  for (let i = 0; i < SKY_STARS; i++) {
+    const sx = rng(), sy = rng(), bright = 0.14 + Math.pow(rng(), 2.9) * 0.90, temp = rng(), tw = rng();
+    for (let img = 0; img < 2; img++) {
+      starSeedData[ptr * 3] = sx; starSeedData[ptr * 3 + 1] = sy; starSeedData[ptr * 3 + 2] = 0.0;
+      starMetaData[ptr * 4] = bright * (img === 1 ? 0.58 : 1.0);
+      starMetaData[ptr * 4 + 1] = temp; starMetaData[ptr * 4 + 2] = img === 0 ? 1.0 : -1.0; starMetaData[ptr * 4 + 3] = tw;
+      ptr++;
+    }
+  }
+  for (let i = 0; i < BELT_STARS; i++) {
+    starSeedData[ptr * 3] = rng();
+    starSeedData[ptr * 3 + 1] = rng();
+    starSeedData[ptr * 3 + 2] = 1.0;
+    starMetaData[ptr * 4] = 0.16 + Math.pow(rng(), 2.4) * 0.88;
+    starMetaData[ptr * 4 + 1] = rng();
+    starMetaData[ptr * 4 + 2] = i % 2 === 0 ? 1.0 : -1.0;
+    starMetaData[ptr * 4 + 3] = rng();
+    ptr++;
+  }
+
+  const starVao = gl.createVertexArray();
+  gl.bindVertexArray(starVao);
+  const starPosBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, starPosBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, starSeedData, gl.STATIC_DRAW);
+  const sPosLoc = gl.getAttribLocation(starProg, 'aSeed');
+  gl.enableVertexAttribArray(sPosLoc);
+  gl.vertexAttribPointer(sPosLoc, 3, gl.FLOAT, false, 0, 0);
+
+  const starMetaBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, starMetaBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, starMetaData, gl.STATIC_DRAW);
+  const sMetaLoc = gl.getAttribLocation(starProg, 'aMeta');
+  gl.enableVertexAttribArray(sMetaLoc);
+  gl.vertexAttribPointer(sMetaLoc, 4, gl.FLOAT, false, 0, 0);
+
+  const bhU = {};
+  ['uRes','uTime','uSpinPhase','uCenter','uShadowRad','uElev','uRoll','uFire','uGasGain','uProgress','uTokenLevel','uJetPower','uFeedProg','uFeedSeed','uDesktopMode','uBadStars','uBubble']
+    .forEach(k => bhU[k] = gl.getUniformLocation(bhProg, k));
+
+  const starU = {};
+  ['uRes','uCenter','uShadowRad','uElev','uRoll','uTime','uDpr','uSkyOpacity','uBeltOpacity','uBubble','uHaloGain']
+    .forEach(k => starU[k] = gl.getUniformLocation(starProg, k));
+
+  const defaults = {
+    shadowRad: 0.066,
+    elevDeg: 14.0,
+    rollDeg: -14.0,
+    autoOrbit: true,
+    progressPct: 46,
+    tokenPct: 40,
+    gasGain: 1.15,
+    spinRate: 1.5,
+    fire: 1.05,
+    starHalo: 1.00,
+    compact: false,
+    desktopMode: false,
+    badStars: false,
+    paused: false
+  };
+
+  const state = {
+    ...defaults,
+    centerX: 0.5, centerY: 0.52,
+    targetX: 0.5, targetY: 0.52,
+    jetPower: 0.0, feedTimer: 0.0, feedProg: 0.0, feedSeed: -2.2,
+    bubble: 0.0, bubbleTarget: 0.0,
+    simTime: 0.0, spinPhase: 0.0, liveSpinRate: 1.5
+  };
+
+  const $ = id => document.getElementById(id);
+  const toastEl = $('toast');
+  let toastTimer = null;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2300);
+  }
+
+  function triggerFeed(label = '旧缓存碎片.cache') {
+    if (state.bubbleTarget > 0.5) toggleHide(false);
+    state.feedTimer = 5.0;
+    state.feedSeed = -2.2 + (Math.random() - 0.5) * 0.6;
+    showToast(`模拟吞噬「${label}」→ 银虹细丝旋入并激起外撇飞白喷流`);
+  }
+
+  function toggleHide(forceHidden) {
+    const next = typeof forceHidden === 'boolean' ? (forceHidden ? 1 : 0) : (state.bubbleTarget < 0.5 ? 1 : 0);
+    state.bubbleTarget = next;
+    $('btnSummon').classList.toggle('visible', next === 1);
+    $('btnHide').classList.toggle('active', next === 1);
+    showToast(next === 1 ? '隐没归渊（按 H 或点右下角唤回）' : '唤回视界');
+  }
+
+  function syncUI() {
+    const ticks = Math.round(state.progressPct / 100 * 12);
+    $('slProgress').value = state.progressPct;
+    $('valProgress').textContent = `${state.progressPct}%（第 ${ticks}/12 刻）`;
+    $('slToken').value = state.tokenPct;
+    $('valToken').textContent = `${state.tokenPct}%`;
+    $('slGas').value = state.gasGain;
+    $('valGas').textContent = state.gasGain.toFixed(2);
+    $('slSpin').value = state.spinRate;
+    const spinTag = state.spinRate < 1.1 ? '沉思' : (state.spinRate < 2.2 ? '静默' : (state.spinRate < 3.6 ? '运行项目' : '高速'));
+    $('valSpin').textContent = `${state.spinRate.toFixed(1)}×（${spinTag}）`;
+    $('slRadius').value = state.shadowRad;
+    $('valRadius').textContent = state.shadowRad.toFixed(3);
+    $('slElev').value = state.elevDeg;
+    $('valElev').textContent = `${state.elevDeg >= 0 ? '+' : ''}${state.elevDeg.toFixed(1)}°`;
+    $('slRoll').value = state.rollDeg;
+    $('valRoll').textContent = `${state.rollDeg >= 0 ? '+' : ''}${state.rollDeg.toFixed(1)}°`;
+    $('slFire').value = state.fire;
+    $('valFire').textContent = state.fire.toFixed(2);
+    $('slStarHalo').value = state.starHalo;
+    $('valStarHalo').textContent = `${state.starHalo.toFixed(2)}×`;
+
+    $('btnOrbit').classList.toggle('active', state.autoOrbit);
+    $('btnCompact').classList.toggle('active', state.compact);
+    $('btnDesktop').classList.toggle('active', state.desktopMode);
+    $('btnStarMode').classList.toggle('active', !state.badStars);
+    $('btnStarMode').classList.toggle('danger-active', state.badStars);
+    $('btnStarMode').textContent = state.badStars ? '❌ 贴图反例' : '✨ 物理点星';
+    $('segPoint').classList.toggle('active', !state.badStars);
+    $('segBaked').classList.toggle('active', state.badStars);
+    $('starModeVal').textContent = state.badStars ? '贴图硬扭反例' : '物理点星';
+    $('btnPause').textContent = state.paused ? '继续' : '暂停';
+  }
+
+  $('btnFeed').addEventListener('click', () => triggerFeed('旧缓存碎片.cache'));
+  $('btnOrbit').addEventListener('click', () => { state.autoOrbit = !state.autoOrbit; syncUI(); });
+  $('btnCompact').addEventListener('click', () => {
+    state.compact = !state.compact;
+    state.shadowRad = state.compact ? 0.042 : 0.066;
+    state.targetX = state.compact ? 0.80 : 0.50;
+    state.targetY = state.compact ? 0.72 : 0.52;
+    syncUI();
+  });
+  $('btnHide').addEventListener('click', () => toggleHide());
+  $('btnSummon').addEventListener('click', () => toggleHide(false));
+  $('btnDesktop').addEventListener('click', () => {
+    state.desktopMode = !state.desktopMode; syncUI();
+    showToast(state.desktopMode ? '桌面模式：柯伊伯冰带星尘依然常驻在留白内！' : '已切回深空星场');
+  });
+  $('btnStarMode').addEventListener('click', () => {
+    state.badStars = !state.badStars;
+    if (state.badStars && state.desktopMode) state.desktopMode = false;
+    syncUI();
+  });
+  $('segPoint').addEventListener('click', () => { state.badStars = false; state.desktopMode = false; syncUI(); });
+  $('segBaked').addEventListener('click', () => { state.badStars = true; state.desktopMode = false; syncUI(); });
+  $('btnResetPos').addEventListener('click', () => {
+    state.targetX = 0.5; state.targetY = 0.52;
+    state.elevDeg = defaults.elevDeg; state.rollDeg = defaults.rollDeg; syncUI();
+  });
+  $('btnLab').addEventListener('click', () => {
+    $('drawer').classList.toggle('open');
+    $('btnLab').classList.toggle('active', $('drawer').classList.contains('open'));
+  });
+  $('btnCloseLab').addEventListener('click', () => {
+    $('drawer').classList.remove('open');
+    $('btnLab').classList.remove('active');
+  });
+  $('btnPause').addEventListener('click', () => { state.paused = !state.paused; syncUI(); });
+  $('btnResetAll').addEventListener('click', () => {
+    Object.assign(state, defaults);
+    state.targetX = 0.5; state.targetY = 0.52; state.bubbleTarget = 0.0;
+    $('btnSummon').classList.remove('visible');
+    $('btnHide').classList.remove('active');
+    syncUI();
+  });
+
+  $('slProgress').addEventListener('input', e => { state.progressPct = parseInt(e.target.value, 10); syncUI(); });
+  $('slToken').addEventListener('input', e => { state.tokenPct = parseInt(e.target.value, 10); syncUI(); });
+  $('slGas').addEventListener('input', e => { state.gasGain = parseFloat(e.target.value); syncUI(); });
+  $('slSpin').addEventListener('input', e => { state.spinRate = parseFloat(e.target.value); syncUI(); });
+  $('slRadius').addEventListener('input', e => { state.shadowRad = parseFloat(e.target.value); state.compact = state.shadowRad < 0.056; syncUI(); });
+  $('slElev').addEventListener('input', e => { state.elevDeg = parseFloat(e.target.value); state.autoOrbit = false; syncUI(); });
+  $('slRoll').addEventListener('input', e => { state.rollDeg = parseFloat(e.target.value); state.autoOrbit = false; syncUI(); });
+  $('slFire').addEventListener('input', e => { state.fire = parseFloat(e.target.value); syncUI(); });
+  $('slStarHalo').addEventListener('input', e => { state.starHalo = parseFloat(e.target.value); syncUI(); });
+
+  window.addEventListener('keydown', e => { if (e.key === 'h' || e.key === 'H') toggleHide(); });
+
+  function isOverHoleCore(cx, cy) {
+    const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
+    return Math.hypot((cx / window.innerWidth - state.centerX) * aspect, (1.0 - cy / window.innerHeight) - state.centerY)
+      <= Math.max(state.shadowRad * 1.85, 0.085);
+  }
+  let activeDrag = null, lastPx = 0, lastPy = 0, dragOffsetX = 0, dragOffsetY = 0;
+  glCanvas.addEventListener('pointerdown', e => {
+    if (state.bubbleTarget > 0.5) return;
+    glCanvas.setPointerCapture(e.pointerId);
+    lastPx = e.clientX; lastPy = e.clientY;
+    if (isOverHoleCore(e.clientX, e.clientY) || e.altKey) {
+      activeDrag = 'move';
+      dragOffsetX = state.centerX - e.clientX / window.innerWidth;
+      dragOffsetY = state.centerY - (1.0 - e.clientY / window.innerHeight);
+      glCanvas.style.cursor = 'grabbing';
+    } else {
+      activeDrag = 'rotate'; state.autoOrbit = false; glCanvas.style.cursor = 'all-scroll'; syncUI();
+    }
+  });
+  glCanvas.addEventListener('pointermove', e => {
+    if (!activeDrag) { glCanvas.style.cursor = isOverHoleCore(e.clientX, e.clientY) ? 'grab' : 'all-scroll'; return; }
+    if (activeDrag === 'rotate') {
+      state.elevDeg = Math.min(55, Math.max(-55, state.elevDeg + (e.clientY - lastPy) * 0.28));
+      state.rollDeg = Math.min(60, Math.max(-60, state.rollDeg + (e.clientX - lastPx) * 0.24));
+      lastPx = e.clientX; lastPy = e.clientY; syncUI();
+    } else {
+      state.targetX = Math.min(0.92, Math.max(0.08, e.clientX / window.innerWidth + dragOffsetX));
+      state.targetY = Math.min(0.90, Math.max(0.10, (1.0 - e.clientY / window.innerHeight) + dragOffsetY));
+    }
+  });
+  glCanvas.addEventListener('pointerup', () => { activeDrag = null; glCanvas.style.cursor = 'grab'; });
+  glCanvas.addEventListener('wheel', e => {
+    e.preventDefault(); state.autoOrbit = false;
+    state.elevDeg = Math.min(55, Math.max(-55, state.elevDeg + e.deltaY * 0.06)); syncUI();
+  }, { passive: false });
+  glCanvas.addEventListener('dblclick', () => {
+    state.targetX = 0.5; state.targetY = 0.52;
+    state.elevDeg = defaults.elevDeg; state.rollDeg = defaults.rollDeg; syncUI();
+  });
+
+  const dropRing = $('dropRing'), dropHint = $('dropHint');
+  window.addEventListener('dragover', e => { e.preventDefault(); dropRing.classList.add('dragover'); dropHint.classList.add('dragover'); });
+  window.addEventListener('dragleave', e => { if (e.relatedTarget === null) { dropRing.classList.remove('dragover'); dropHint.classList.remove('dragover'); } });
+  window.addEventListener('drop', e => {
+    e.preventDefault(); dropRing.classList.remove('dragover'); dropHint.classList.remove('dragover');
+    triggerFeed(e.dataTransfer?.files?.[0]?.name || '拖入物体');
+  });
+
+  let dpr = 1;
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2.0);
+    const w = Math.max(1, Math.floor(window.innerWidth * dpr));
+    const h = Math.max(1, Math.floor(window.innerHeight * dpr));
+    glCanvas.width = w; glCanvas.height = h;
+    overlayCanvas.width = w; overlayCanvas.height = h;
+    gl.viewport(0, 0, w, h);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+  syncUI();
+
+  let lastNow = performance.now(), fpsAccum = 0, fpsFrames = 0;
+
+  function smoothstep(e0, e1, x) {
+    const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
+    return t * t * (3 - 2 * t);
+  }
+
+  function frame(now) {
+    const dt = Math.min((now - lastNow) * 0.001, 0.05);
+    lastNow = now;
+    if (!state.paused) state.simTime += dt;
+
+    const targetSpinRate = state.feedTimer > 0
+      ? Math.max(state.spinRate, 4.2)
+      : state.spinRate;
+    state.liveSpinRate += (targetSpinRate - state.liveSpinRate) * (1.0 - Math.exp(-dt * 4.5));
+    if (!state.paused) state.spinPhase += dt * state.liveSpinRate;
+
+    const speed = state.bubbleTarget > state.bubble ? 2.6 : 2.3;
+    const diff = state.bubbleTarget - state.bubble;
+    if (Math.abs(diff) < 0.003) state.bubble = state.bubbleTarget;
+    else state.bubble += Math.sign(diff) * Math.min(Math.abs(diff), dt * speed);
+
+    const liveElevDeg = state.autoOrbit ? Math.sin(state.simTime * 0.22 + 0.45) * 20.0 + 4.0 : state.elevDeg;
+    const liveRollDeg = state.autoOrbit ? state.rollDeg + Math.sin(state.simTime * 0.14 + 0.8) * 5.5 : state.rollDeg;
+    const liveRollRad = liveRollDeg * Math.PI / 180;
+    const liveElevRad = liveElevDeg * Math.PI / 180;
+
+    const ease = 1.0 - Math.exp(-dt * 15.0);
+    state.centerX += (state.targetX - state.centerX) * ease;
+    state.centerY += (state.targetY - state.centerY) * ease;
+
+    if (state.feedTimer > 0) {
+      state.feedTimer = Math.max(0, state.feedTimer - dt);
+      const prog = 1.0 - state.feedTimer / 5.0;
+      state.feedProg = prog;
+      state.jetPower = smoothstep(0.18, 0.36, prog) * (1.0 - smoothstep(0.56, 0.96, prog));
+    } else {
+      state.feedProg = 0.0;
+      state.jetPower *= Math.exp(-dt * 4.5);
+    }
+
+    const feeding = state.jetPower > 0.05 || (state.feedProg > 0.01 && state.feedProg < 0.72);
+    $('stateDot').classList.toggle('feeding', feeding);
+    $('stateText').textContent = state.bubble > 0.85
+      ? '隐没归渊'
+      : (feeding ? '飞白喷流' : (state.desktopMode ? '桌面常驻冰带' : `静默 · 俯仰 ${liveElevDeg >= 0 ? '+' : ''}${liveElevDeg.toFixed(0)}°`));
+
+    gl.disable(gl.BLEND);
+    gl.useProgram(bhProg);
+    gl.bindVertexArray(quadVao);
+    gl.uniform2f(bhU.uRes, glCanvas.width, glCanvas.height);
+    gl.uniform1f(bhU.uTime, state.simTime);
+    gl.uniform1f(bhU.uSpinPhase, state.spinPhase);
+    gl.uniform2f(bhU.uCenter, state.centerX, state.centerY);
+    gl.uniform1f(bhU.uShadowRad, state.shadowRad);
+    gl.uniform1f(bhU.uElev, liveElevRad);
+    gl.uniform1f(bhU.uRoll, liveRollRad);
+    gl.uniform1f(bhU.uFire, state.fire);
+    gl.uniform1f(bhU.uGasGain, state.gasGain);
+    gl.uniform1f(bhU.uProgress, state.progressPct / 100);
+    gl.uniform1f(bhU.uTokenLevel, state.tokenPct / 100);
+    gl.uniform1f(bhU.uJetPower, state.jetPower);
+    gl.uniform1f(bhU.uFeedProg, state.feedProg);
+    gl.uniform1f(bhU.uFeedSeed, state.feedSeed);
+    gl.uniform1f(bhU.uDesktopMode, state.desktopMode ? 1.0 : 0.0);
+    gl.uniform1f(bhU.uBadStars, state.badStars ? 1.0 : 0.0);
+    gl.uniform1f(bhU.uBubble, state.bubble);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+    const skyOp  = (!state.desktopMode && !state.badStars) ? (1.0 - state.bubble * 0.5) : 0.0;
+    const beltOp = (!state.badStars) ? (1.0 - smoothstep(0.55, 0.98, state.bubble)) * (state.desktopMode ? 0.85 : 1.0) : 0.0;
+    if (skyOp > 0.01 || beltOp > 0.01) {
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE);
+      gl.useProgram(starProg);
+      gl.bindVertexArray(starVao);
+      gl.uniform2f(starU.uRes, glCanvas.width, glCanvas.height);
+      gl.uniform2f(starU.uCenter, state.centerX, state.centerY);
+      gl.uniform1f(starU.uShadowRad, state.shadowRad * Math.max(1.0 - smoothstep(0.18, 1.0, state.bubble) * 0.96, 0.03));
+      gl.uniform1f(starU.uElev, liveElevRad);
+      gl.uniform1f(starU.uRoll, liveRollRad);
+      gl.uniform1f(starU.uTime, state.simTime);
+      gl.uniform1f(starU.uDpr, dpr);
+      gl.uniform1f(starU.uSkyOpacity, skyOp);
+      gl.uniform1f(starU.uBeltOpacity, beltOp);
+      gl.uniform1f(starU.uBubble, state.bubble);
+      gl.uniform1f(starU.uHaloGain, state.starHalo);
+      gl.drawArrays(gl.POINTS, 0, TOTAL_STAR_VERTS);
+      gl.disable(gl.BLEND);
+    }
+
+    octx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+
+    fpsAccum += dt; fpsFrames++;
+    if (fpsAccum >= 0.45) {
+      $('fpsText').textContent = `${Math.round(fpsFrames / fpsAccum)} FPS`;
+      fpsAccum = 0; fpsFrames = 0;
+    }
+    requestAnimationFrame(frame);
+  }
+
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
